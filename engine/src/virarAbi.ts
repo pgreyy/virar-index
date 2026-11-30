@@ -39,6 +39,17 @@ export const vaultAbi = parseAbi([
   "function deposit(uint256 id, uint256 assets, address receiver) returns (uint256 shares)",
   "function share(uint256 id) view returns (address)",
   "function tvlCap(uint256 id) view returns (uint256)",
+  "function availableUsdc() view returns (uint256)",
+  "function usdcBook(uint256 id) view returns (int256)",
+  "function harvest(address token)",
+  "event Harvested(address indexed token, uint256 amount)",
+]);
+
+export const adapterAbi = parseAbi([
+  "function parked(address token) view returns (uint256)",
+  "function liquidBps() view returns (uint16)",
+  "function park(address token, uint256 amount)",
+  "function unpark(address token, uint256 amount)",
 ]);
 
 export const registryAbi = parseAbi([

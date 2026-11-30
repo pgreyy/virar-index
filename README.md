@@ -21,6 +21,6 @@ Copy `.env.example` to `.env` and fill in `TIINGO_API_KEY`. `BASE_RPC_URL` defau
 - `engine/deploy/check.ts`: checks owners, keeper and operator roles, caps and wiring onchain.
 - `engine/deploy/dryrun.sh`: the full sequence (deploy, ownership acceptance, signal post, deposit, rebalance simulation, sweep) on a local Base fork.
 - `engine/keeper/signal.ts`: daily after the US close, posts each strategy's target weights to the signal oracle.
-- `engine/keeper/rebalance.ts`: during US hours, routes the net trades through KyberSwap (Velora as fallback) and calls the rebalancer.
+- `engine/keeper/rebalance.ts`: during US hours, routes the net trades through KyberSwap (Velora as fallback) and calls the rebalancer Then parks idle USDC above the 10% liquid buffer in Aave (`engine/keeper/yield.ts`) and harvests the interest once a day (19:00 UTC run); it unparks first when a rebalance needs more USDC.
 - `.github/workflows/keeper-*.yml`: the two keeper jobs on a schedule. They run only when the repository variable `KEEPER_ENABLED` is `true`, and need the secrets `KEEPER_PRIVATE_KEY`, `BASE_RPC_URL`, `TIINGO_API_KEY` and `BUILDER_CODE`.
 
