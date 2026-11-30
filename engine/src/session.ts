@@ -34,3 +34,12 @@ export function isInSession(round: RoundInfo, heartbeatS: number, now: Date = ne
   const fresh = ageS <= heartbeatS + graceS;
   return { inSession: windowOpen && roundInWindow && fresh, windowOpen, roundInWindow, fresh, ageS: Math.round(ageS) };
 }
+
+/** US regular trading hours, 09:30 to 16:00 ET, Monday to Friday. Holidays not modelled. */
+export function isUsMarketOpen(d: Date = new Date()): boolean {
+  const p = new Intl.DateTimeFormat("en-US", { timeZone: "America/New_York", weekday: "short", hour: "2-digit", minute: "2-digit", hour12: false }).formatToParts(d);
+  const get = (t: string) => p.find((x) => x.type === t)!.value;
+  const dow = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].indexOf(get("weekday"));
+  const min = (Number(get("hour")) % 24) * 60 + Number(get("minute"));
+  return dow >= 1 && dow <= 5 && min >= 570 && min < 960;
+}

@@ -2,8 +2,11 @@
 // Timing: the check runs on day t's close using prices up to t and covariance up to t-1; trades fill at t's close
 // with modelled costs; the new holdings earn returns from t to t+1.
 import { TICKERS, type Ticker } from "../src/addresses.js";
-import { PARAMS, type CostScenario, type Numeraire, type StrategySpec } from "./config.js";
-import { impact, type Asset } from "./costs.js";
+import { type Numeraire, type Params, type StrategySpec } from "./config.js";
+import type { Asset } from "./costs.js";
+
+/** Cost of trading `frac` of NAV in `asset`, returned as a fraction of NAV. */
+export type CostFn = (asset: Asset, frac: number) => number;
 
 export interface Market {
   dates: string[];
@@ -20,6 +23,8 @@ export interface SimResult {
   tradedOneSided: number; // sum of one-sided traded notional / NAV
   costPaid: number; // sum of cost / NAV
   reweights: number;
+  tradedDaily: number[]; // one-sided traded notional / NAV, per day
+  costDaily: number[]; // cost / NAV, per day
   final: { slot: string; score: number; share: number; weight: number }[];
   bufferFinal: number;
 }
@@ -28,9 +33,9 @@ const ASSETS: Asset[] = [...TICKERS, "ETH", "BTC"];
 const idx = (a: Asset) => ASSETS.indexOf(a);
 const slotName = (s: { stock: Ticker; num: Numeraire }) => `${s.stock}c/${s.num === "BTC" ? "cbBTC" : s.num === "USD" ? "USDC" : "ETH"}`;
 
-function scoreAt(ratio: number[], t: number): number {
+function scoreAt(ratio: number[], t: number, horizons: number[]): number {
   let sc = 0;
-  for (const h of PARAMS.horizons) sc += Math.log(ratio[t]) - Math.log(ratio[t - h]) >= 0 ? 1 : -1;
+  for (const h of horizons) sc += Math.log(ratio[t]) - Math.log(ratio[t - h]) >= 0 ? 1 : -1;
   return sc;
 }
 
@@ -80,8 +85,7 @@ function capWeights(w: number[], lo: number, hi: number): number[] {
   return out;
 }
 
-export function simulate(spec: StrategySpec, m: Market, sc: CostScenario, curves: Record<string, any>): SimResult {
-  const P = PARAMS;
+export function simulate(spec: StrategySpec, m: Market, P: Params, costFn: CostFn): SimResult {
   const T = m.dates.length;
   const n = spec.slots.length;
   const delta = P.ewmaCom / (P.ewmaCom + 1);
@@ -128,12 +132,13 @@ export function simulate(spec: StrategySpec, m: Market, sc: CostScenario, curves
   let lastReweight = -Infinity;
 
   const nav: number[] = [], dates: string[] = [], flips: Flip[] = [];
+  const tradedDaily: number[] = [], costDaily: number[] = [];
+  let dayTraded = 0, dayCost = 0;
   let blocked = 0, blockedReweight = 0, traded = 0, costPaid = 0, reweights = 0;
   const total = () => stk.reduce((a, v) => a + v, 0) + num.reduce((a, v) => a + v, 0) + buf;
 
   const legCost = (asset: Asset, usdFrac: number) => {
-    const imp = sc.useImpact ? impact(curves[asset], usdFrac * sc.aumUsd) : 0;
-    return usdFrac * (P.feePerLeg + imp);
+    return costFn(asset, usdFrac);
   };
 
   /** Net trades per asset between current and new holdings; charge costs; return the cost fraction of NAV. */
@@ -154,7 +159,7 @@ export function simulate(spec: StrategySpec, m: Market, sc: CostScenario, curves
     if (charge) {
       const keep = 1 - cost;
       stk = stk.map((v) => v * keep); num = num.map((v) => v * keep); buf *= keep;
-      traded += gross; costPaid += cost;
+      traded += gross; costPaid += cost; dayTraded += gross; dayCost += cost;
     }
   };
 
@@ -204,7 +209,8 @@ export function simulate(spec: StrategySpec, m: Market, sc: CostScenario, curves
     }
 
     // 2. signals
-    const scores = ratio.map((r) => scoreAt(r, t));
+    dayTraded = 0; dayCost = 0;
+    const scores = ratio.map((r) => scoreAt(r, t, P.horizons));
     if (t === start) {
       for (let i = 0; i < n; i++) { active[i] = scores[i]; shares[i] = P.shareByScore[scores[i]]; }
       buf = 1; // start at NAV 1 in USDC, build the first target without charging costs
@@ -266,26 +272,28 @@ export function simulate(spec: StrategySpec, m: Market, sc: CostScenario, curves
     // 4. update covariance with today's return (used from t+1)
     updateCov(assetRet(t));
     nav.push(total());
+    tradedDaily.push(dayTraded / 2);
+    costDaily.push(dayCost);
     dates.push(m.dates[t]);
   }
 
   const V = total();
   return {
-    dates, nav, flips, blocked, blockedReweight, tradedOneSided: traded / 2, costPaid, reweights,
+    dates, nav, flips, blocked, blockedReweight, tradedOneSided: traded / 2, costPaid, reweights, tradedDaily, costDaily,
     final: spec.slots.map((s, i) => ({ slot: slotName(s), score: active[i], share: shares[i], weight: (stk[i] + num[i]) / V })),
     bufferFinal: buf / V,
   };
 }
 
 /** Buy and hold an equal-weight basket from the start date (no rebalancing). */
-export function holdBasket(m: Market, assets: (Asset | "USD")[], from: number): number[] {
+export function holdBasket(m: Market, assets: (Asset | "USD")[], from: number, usdcApy = 0.04): number[] {
   const out: number[] = [];
   for (let t = from; t < m.dates.length; t++) {
     let v = 0;
     for (const a of assets) {
       if (a === "USD") {
         const days = (Date.parse(m.dates[t]) - Date.parse(m.dates[from])) / 86_400_000;
-        v += Math.pow(1 + PARAMS.usdcApy, days / 365);
+        v += Math.pow(1 + usdcApy, days / 365);
       } else v += m.px[a][t] / m.px[a][from];
     }
     out.push(v / assets.length);

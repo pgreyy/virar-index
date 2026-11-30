@@ -1,5 +1,5 @@
 {
-  "name": "flipindex-engine",
+  "name": "virar-engine",
   "version": "0.1.0",
   "private": true,
   "type": "module",
@@ -10,7 +10,8 @@
     "build": "tsc -p .",
     "spike": "tsx scripts/spike.ts",
     "fetch": "tsx backtest/fetch.ts",
-    "backtest": "tsx backtest/run.ts"
+    "backtest": "tsx backtest/run.ts",
+    "liquidity": "tsx exec/liquidity.ts"
   },
   "dependencies": {
     "dotenv": "^18.0.10",

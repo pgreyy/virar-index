@@ -28,7 +28,7 @@ async function coinbaseCandles(product: string): Promise<Series> {
   while (start < end) {
     const stop = Math.min(start + 299 * dayMs, end);
     const url = `https://api.exchange.coinbase.com/products/${product}/candles?granularity=86400&start=${new Date(start).toISOString()}&end=${new Date(stop).toISOString()}`;
-    const r = await fetch(url, { headers: { "User-Agent": "flipindex-backtest" } });
+    const r = await fetch(url, { headers: { "User-Agent": "virar-backtest" } });
     if (!r.ok) throw new Error(`Coinbase ${product}: HTTP ${r.status}`);
     const rows = (await r.json()) as number[][]; // [time, low, high, open, close, volume]
     for (const [t, , , , close] of rows) out.set(new Date(t * 1000).toISOString().slice(0, 10), close);

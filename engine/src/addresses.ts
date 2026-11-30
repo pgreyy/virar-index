@@ -51,6 +51,10 @@ export const SLIPSTREAM = [
   { name: "gauge-caps", factory: "0xaDe65c38CD4849aDBA595a4323a8C7DdfE89716a", router: "0xcbBb8035cAc7D4B3Ca7aBb74cF7BdF900215Ce0D", quoter: "0x3d4C22254F86f64B7eC90ab8F7aeC1FBFD271c6C" },
   { name: "gauges-v3", factory: "0xf8f2eB4940CFE7d13603DDDD87f123820Fc061Ef", router: "0x698Cb2b6dd822994581fEa6eA4Fc755d1363A92F", quoter: "0x514c8B5f54112481E28028F1166Bd78501089259" },
 ] as const satisfies { name: string; factory: Address; router: Address; quoter: Address }[];
+// A fourth Aerodrome CL factory, not in the slipstream README, holds most stock depth (DexScreener dexId "aero"),
+// e.g. NVDAc/USDC pool 0xF668e21993f0ACd7ab00BB1cFbAeD0df28A3C8EC. Router and quoter not identified; the engine
+// reaches these pools through aggregators (engine/exec).
+export const AERO_CL_FACTORY_2: Address = "0x9CB220581b91b0C83223012FE69688b92aD07a76";
 // union of tickSpacings() across the three factories (read onchain 30 Nov 2026)
 export const TICK_SPACINGS = [1, 10, 50, 80, 100, 150, 200, 500, 2000];
 

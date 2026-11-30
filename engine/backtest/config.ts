@@ -17,13 +17,13 @@ export const STRATEGIES: StrategySpec[] = [
   { id: "preset-c", name: "Preset C: Defensive", slots: [s("AAPL", "USD"), s("MSFT", "USD"), s("GOOGL", "USD"), s("AMZN", "USD"), s("META", "USD"), s("NVDA", "USD")] },
 ];
 
-// Blueprint section 3 parameters
-export const PARAMS = {
+// Blueprint section 3 parameters (the batch 1 baseline)
+export const BASE = {
   horizons: [21, 63, 252],
   shareByScore: { 3: 1, 1: 0.67, [-1]: 0.33, [-3]: 0 } as Record<number, number>,
   hysteresisChecks: 2,
   cooldownDays: 2,
-  costGate: 0.004, // skip a flip if expected cost > 0.4% of the slot change
+  costGate: 0.004, // skip a slot change if expected cost > 0.4% of the change
   ewmaCom: 60,
   annualization: 261,
   slotMin: 0.05,
@@ -32,15 +32,24 @@ export const PARAMS = {
   volTarget: 0.2,
   reweightEveryDays: 5,
   driftPoints: 0.05,
-  feePerLeg: 0.0005,
   usdcApy: 0.04,
   cryptoApy: 0, // Aave WETH/cbBTC yield not counted (spike: ~1.3% WETH, ~0% cbBTC)
   varianceFloor: 0.01 ** 2, // annualized; keeps an all-USDC slot solvable
 };
+export type Params = typeof BASE;
 
-export interface CostScenario { id: string; label: string; aumUsd: number; useImpact: boolean }
-export const SCENARIOS: CostScenario[] = [
-  { id: "fee-only", label: "Fee only (0.05% per leg, no impact)", aumUsd: 0, useImpact: false },
-  { id: "measured-10k", label: "Measured impact + 0.05% fee, AUM $10k", aumUsd: 10_000, useImpact: true },
-  { id: "measured-100k", label: "Measured impact + 0.05% fee, AUM $100k", aumUsd: 100_000, useImpact: true },
+// Pre-registered in batch 2. No other variants are run.
+export const VARIANTS: { id: string; label: string; params: Params }[] = [
+  { id: "V1", label: "V1: votes 63/126/252, 5-day confirm, 5-day cooldown, monthly re-weight, 10-pt drift, 20% vol",
+    params: { ...BASE, horizons: [63, 126, 252], hysteresisChecks: 5, cooldownDays: 5, reweightEveryDays: 21, driftPoints: 0.1 } },
+  { id: "V2", label: "V2: V1 with votes 21/63/252 and 10-day confirm",
+    params: { ...BASE, horizons: [21, 63, 252], hysteresisChecks: 10, cooldownDays: 5, reweightEveryDays: 21, driftPoints: 0.1 } },
+  { id: "V3", label: "V3: V1 with a 40% vol target (high octane)",
+    params: { ...BASE, horizons: [63, 126, 252], hysteresisChecks: 5, cooldownDays: 5, reweightEveryDays: 21, driftPoints: 0.1, volTarget: 0.4 } },
+];
+
+export const FUND_SIZES = [10_000, 50_000, 100_000];
+export const PERIODS = [
+  { id: "is", label: "In-sample 2019-01 to 2022-12", from: "2019-01-01", to: "2022-12-31" },
+  { id: "oos", label: "Out-of-sample 2023-01 to 2026-11", from: "2023-01-01", to: "2026-12-31" },
 ];

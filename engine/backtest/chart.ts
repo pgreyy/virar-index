@@ -7,6 +7,7 @@ interface ChartInput {
   dates: string[];
   series: { name: string; values: number[] }[];
   flips: Flip[];
+  splitDate?: string; // draws a dashed line where out-of-sample starts
 }
 
 export function chartHtml(input: ChartInput): string {
@@ -25,21 +26,21 @@ export function chartHtml(input: ChartInput): string {
   color-scheme: light;
   --surface-1: #ffffff; --surface-2: #f6f6f6; --text-primary: #191919; --text-secondary: #666666;
   --grid: #e6e6e6; --axis: #bdbdbd;
-  --series-1: #257de0; --series-2: #f47230; --series-3: #00b894; --series-4: #f2a600; --series-5: #ee7fac;
+  --series-1: #257de0; --series-2: #f47230; --series-3: #00b894; --series-4: #f2a600; --series-5: #ee7fac; --series-6: #008a17;
 }
 @media (prefers-color-scheme: dark) {
   :root:where(:not([data-theme="light"])) {
     color-scheme: dark;
     --surface-1: #191919; --surface-2: #222222; --text-primary: #efefef; --text-secondary: #9c9c9c;
     --grid: #2e2e2e; --axis: #4a4a4a;
-    --series-1: #338ced; --series-2: #e76624; --series-3: #00a888; --series-4: #d28e05; --series-5: #e24d8b;
+    --series-1: #338ced; --series-2: #e76624; --series-3: #00a888; --series-4: #d28e05; --series-5: #e24d8b; --series-6: #0aac23;
   }
 }
 :root[data-theme="dark"] {
   color-scheme: dark;
   --surface-1: #191919; --surface-2: #222222; --text-primary: #efefef; --text-secondary: #9c9c9c;
   --grid: #2e2e2e; --axis: #4a4a4a;
-  --series-1: #338ced; --series-2: #e76624; --series-3: #00a888; --series-4: #d28e05; --series-5: #e24d8b;
+  --series-1: #338ced; --series-2: #e76624; --series-3: #00a888; --series-4: #d28e05; --series-5: #e24d8b; --series-6: #0aac23;
 }
 * { box-sizing: border-box; }
 body { margin: 0; background: var(--surface-1); color: var(--text-primary); font: 14px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; }
@@ -77,7 +78,7 @@ th { color: var(--text-secondary); font-weight: 600; }
 </main>
 <script>
 const D = ${data};
-const COLORS = ["var(--series-1)", "var(--series-2)", "var(--series-3)", "var(--series-4)", "var(--series-5)"];
+const COLORS = ["var(--series-1)", "var(--series-2)", "var(--series-3)", "var(--series-4)", "var(--series-5)", "var(--series-6)"];
 document.getElementById("t").textContent = D.title;
 document.getElementById("s").textContent = D.subtitle;
 const legend = document.getElementById("legend");
@@ -115,13 +116,21 @@ D.dates.forEach((d, i) => {
 });
 el("line", { x1: m.l, x2: W - m.r, y1: mainH - 20, y2: mainH - 20, stroke: "var(--axis)", "stroke-width": 1 });
 
+// out-of-sample split
+if (D.splitDate) {
+  const si = D.dates.findIndex((d) => d >= D.splitDate);
+  if (si > 0) {
+    el("line", { x1: x(si), x2: x(si), y1: m.t, y2: mainH - 20, stroke: "var(--text-secondary)", "stroke-width": 1, "stroke-dasharray": "4 4" });
+    const t = el("text", { x: x(si) + 6, y: m.t + 12 }); t.textContent = "out-of-sample";
+  }
+}
 // lines: strategy drawn last so it sits on top
 const order = D.series.map((_, i) => i).reverse();
 order.forEach((si) => {
   const s = D.series[si];
   let dAttr = "";
   s.values.forEach((v, i) => { dAttr += (i ? "L" : "M") + x(i).toFixed(1) + "," + y(v).toFixed(1); });
-  el("path", { d: dAttr, fill: "none", stroke: COLORS[si], "stroke-width": si === 0 ? 2.5 : 2, "stroke-linejoin": "round", opacity: si === 0 ? 1 : 0.9 });
+  el("path", { d: dAttr, fill: "none", stroke: COLORS[si], "stroke-width": si <= 1 ? 2.5 : 2, "stroke-linejoin": "round", opacity: si === 0 ? 1 : 0.9 });
 });
 
 // direct labels at the right end, nudged apart
@@ -130,7 +139,7 @@ for (let k = 1; k < ends.length; k++) if (ends[k].y - ends[k - 1].y < 14) ends[k
 ends.forEach((e) => {
   const t = el("text", { x: W - m.r + 8, y: e.y + 4 });
   t.style.fill = "var(--text-primary)";
-  t.textContent = D.series[e.i].name.replace("Equal-weight hold, its stocks", "EW stocks") + " $" + e.v.toFixed(2);
+  t.textContent = D.series[e.i].name.replace("Equal-weight hold, its stocks", "EW stocks").replace(/ \(V\d\)/, "") + " $" + e.v.toFixed(2);
 });
 
 const dateIdx = new Map(D.dates.map((d, i) => [d, i]));

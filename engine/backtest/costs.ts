@@ -1,40 +1,42 @@
-// Cost curves from the spike: impact = cost(size) - cost($10 probe), averaged over buy and sell, floored at 0.
-import { existsSync, readFileSync } from "node:fs";
+// Execution cost curve from the newest `npm run liquidity` run (aggregator quotes vs Chainlink).
+// Per-leg cost at a size = average of the sell and buy cost, so the DEX vs NAV basis (which flips sign between
+// directions) cancels and spread plus impact remain. Floor 1 bp. Linear in size between measured points,
+// extrapolated linearly past the largest size. A US-hours run is preferred when one exists.
+import { readdirSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import type { Ticker } from "../src/addresses.js";
 
-const SPIKE = resolve(new URL(".", import.meta.url).pathname, "../../_private/spike.json");
+const DIR = resolve(new URL(".", import.meta.url).pathname, "../../_private/liquidity");
 export type Asset = Ticker | "ETH" | "BTC";
-type Curve = { x: number[]; y: number[] };
+export interface Curve { x: number[]; y: number[] }
 
-export function loadCurves(): { curves: Record<string, Curve>; measuredAt: string } {
-  if (!existsSync(SPIKE)) throw new Error("run the spike first (npm run spike)");
-  const j = JSON.parse(readFileSync(SPIKE, "utf8"));
+export function loadCurves(): { curves: Record<string, Curve>; at: string; usMarketOpen: boolean } {
+  const runs = readdirSync(DIR).filter((f) => f.endsWith(".json")).sort()
+    .map((f) => JSON.parse(readFileSync(resolve(DIR, f), "utf8")));
+  if (!runs.length) throw new Error("no liquidity run found; run `npm run liquidity` first");
+  const us = runs.filter((r) => r.usMarketOpen);
+  const run = (us.length ? us : runs).at(-1);
   const curves: Record<string, Curve> = {};
-  const pairOf: Record<string, string> = { ETH: "USDC/WETH", BTC: "USDC/cbBTC" };
-  for (const [pair, r] of Object.entries<any>(j.aerodrome)) {
-    if (!r.best) continue;
-    const asset = pair.endsWith("c/USDC") ? pair.slice(0, -6) : Object.keys(pairOf).find((k) => pairOf[k] === pair);
-    if (!asset) continue;
-    const sizes = [1000, 10000, 30000];
-    const y = sizes.map((s) => {
-      const v = (["sell", "buy"] as const).map((d) => r.best[d][s].cost - r.best[d][10].cost).filter((n) => isFinite(n));
-      return Math.max(0, v.reduce((a, b) => a + b, 0) / v.length);
-    });
-    curves[asset] = { x: [0, 10, ...sizes], y: [0, 0, ...y] };
+  for (const [asset, q] of Object.entries<any>(run.quotes)) {
+    const x: number[] = [], y: number[] = [];
+    for (let i = 0; i < q.sell.length; i++) {
+      const s = q.sell[i].costBps, b = q.buy[i].costBps;
+      if (s == null || b == null) continue;
+      x.push(q.sell[i].size);
+      y.push(Math.max(1, (s + b) / 2) / 1e4);
+    }
+    if (!x.length) throw new Error(`no usable quotes for ${asset}`);
+    curves[asset] = { x, y };
   }
-  return { curves, measuredAt: j.at };
+  return { curves, at: run.at, usMarketOpen: run.usMarketOpen };
 }
 
-/** Price impact (fraction) for a trade of usd dollars; flat beyond the largest measured size. */
-export function impact(c: Curve | undefined, usd: number): number {
-  if (!c) throw new Error("missing cost curve");
-  if (usd >= c.x.at(-1)!) return c.y.at(-1)!;
-  for (let i = 1; i < c.x.length; i++) {
-    if (usd <= c.x[i]) {
-      const f = (usd - c.x[i - 1]) / (c.x[i] - c.x[i - 1]);
-      return c.y[i - 1] + f * (c.y[i] - c.y[i - 1]);
-    }
-  }
-  return c.y.at(-1)!;
+/** Cost fraction for a trade of `usd` dollars. */
+export function costAt(c: Curve, usd: number): number {
+  const { x, y } = c;
+  if (usd <= x[0]) return y[0];
+  for (let i = 1; i < x.length; i++) if (usd <= x[i]) return y[i - 1] + ((usd - x[i - 1]) / (x[i] - x[i - 1])) * (y[i] - y[i - 1]);
+  const n = x.length - 1;
+  const slope = n > 0 ? Math.max(0, (y[n] - y[n - 1]) / (x[n] - x[n - 1])) : 0;
+  return y[n] + slope * (usd - x[n]);
 }
