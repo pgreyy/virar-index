@@ -12,14 +12,14 @@ const ROOT = resolve(new URL(".", import.meta.url).pathname, "../..");
 export const deployment = JSON.parse(readFileSync(resolve(ROOT, process.env.DEPLOYMENT_FILE || "deployments/base.json"), "utf8"));
 export const C = deployment.contracts as Record<string, Address>;
 export const rpc = process.env.RPC_URL || process.env.BASE_RPC_URL || "https://mainnet.base.org";
-export const pub = createPublicClient({ chain: base, transport: http(rpc, { retryCount: 3 }) });
+export const pub = createPublicClient({ chain: base, transport: http(rpc, { retryCount: 3, timeout: Number(process.env.RPC_TIMEOUT_MS ?? 60_000) }) });
 
 export function keeperWallet() {
   const k = process.env.KEEPER_PRIVATE_KEY;
   if (!k) throw new Error("KEEPER_PRIVATE_KEY missing");
   const account = privateKeyToAccount(k as Hex);
   if (getAddress(account.address) !== getAddress(deployment.keeper)) throw new Error("KEEPER_PRIVATE_KEY does not match the deployment's keeper");
-  return createWalletClient({ chain: base, transport: http(rpc), account });
+  return createWalletClient({ chain: base, transport: http(rpc, { timeout: Number(process.env.RPC_TIMEOUT_MS ?? 60_000) }), account });
 }
 
 export async function send(to: Address, data: Hex): Promise<Hex> {

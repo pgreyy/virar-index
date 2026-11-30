@@ -156,6 +156,40 @@ function main() {
     for (const k of Object.keys(bench)) md.push(row(k, results.benchmarks[k].metrics[pp.id]));
     md.push("");
   }
+
+  // Flagship: fixed partners vs dynamic partners (dual momentum), V2 and V3, $50k
+  const flag = STRATEGIES.find((x) => x.id === "flagship")!;
+  const costFn50 = (a: Asset, frac: number) => frac * costAt(cost.curves[a], frac * CHART_SIZE);
+  results.dynamicPartners = { strategy: "flagship", fundSize: CHART_SIZE, runs: {} };
+  md.push("## Flagship: fixed vs dynamic partners ($50k)");
+  md.push("");
+  md.push("Dynamic partners (dual momentum): each slot's partner is chosen daily from WETH, cbBTC and USDC. WETH and cbBTC are scored with the variant's votes against USD, USDC scores 0, and the best score is preferred (USDC when both cryptos are negative). A slot switches only when the preferred partner leads by at least 1 vote for 10 checks in a row. If the ETH (40%) or BTC (30%) cap would be breached, the slots with the weakest stock-vs-partner score take their next-best partner. The stock share then follows the stock-vs-partner votes as before. ERC weights and vol target unchanged. Interpretation used: \"weakest\" = lowest stock-vs-partner score.");
+  md.push("");
+  for (const pp of periods) {
+    md.push(`### ${pp.label}`);
+    md.push("");
+    md.push(HEAD.replace("| Flips / yr |", "| Flips / yr | Partner switches / yr |").replace("|---|---|---|---|---|---|---|---|", "|---|---|---|---|---|---|---|---|---|"));
+    for (const vid of ["V2", "V3"]) {
+      const v = VARIANTS.find((x) => x.id === vid)!;
+      for (const dyn of [false, true]) {
+        const r = simulate(flag, m, { ...v.params, dynamicPartners: dyn }, costFn50);
+        const mt = metrics(dates, r.nav, pp.idx[0], pp.idx[1], r);
+        const years = (Date.parse(dates[pp.idx[1]]) - Date.parse(dates[Math.max(0, pp.idx[0] - 1)])) / (365.25 * 86_400_000);
+        const sw = r.partnerSwitchDates.filter((d) => d >= dates[pp.idx[0]] && d <= dates[pp.idx[1]]).length / years;
+        md.push(`${row(`Flagship ${vid}, ${dyn ? "dynamic" : "fixed"} partners`, mt)} ${dyn ? sw.toFixed(1) : "0"} |`);
+        const key = `${vid}-${dyn ? "dynamic" : "fixed"}`;
+        results.dynamicPartners.runs[key] ??= { metrics: {}, final: r.final, nav: r.nav.map((x) => +x.toFixed(4)) };
+        results.dynamicPartners.runs[key].metrics[pp.id] = { ...mt, partnerSwitchesPerYear: dyn ? sw : 0 };
+      }
+    }
+    md.push("");
+  }
+  for (const vid of ["V2", "V3"]) {
+    const f = results.dynamicPartners.runs[`${vid}-dynamic`].final;
+    md.push(`Today's pairs, ${vid} dynamic (majority asset first): ${f.map((x: any) => `${x.label} (${Math.round(x.share * 100)}% stock)`).join(", ")}`);
+    md.push("");
+  }
+
   md.push("## Cost gate skips at $50k (flip attempts / slot re-weights)");
   md.push("");
   md.push("| Strategy | " + VARIANTS.map((v) => v.id).join(" | ") + " |");

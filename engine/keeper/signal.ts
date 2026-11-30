@@ -35,30 +35,36 @@ async function market(): Promise<{ m: Market; digest: string }> {
   return { m: { dates, px }, digest };
 }
 
-/** Slot cap and numeraire caps as the oracle checks them; any excess moves to the USDC buffer. */
-function enforceCaps(legs: number[], s: any): number[] {
-  const out = [...legs];
+const PARTNER_CODE: Record<string, number> = { USD: 0, ETH: 1, BTC: 2 };
+
+/**
+ * Builds the oracle's target format from the simulator's slot legs and partners, applying every onchain cap:
+ *   weights = [stock_0..stock_{n-1}, WETH, cbBTC, USDC], partners[n], partnerWeights[n]  (18 decimals)
+ * Slot cap (stock + partner leg), then ETH and BTC caps on the partner legs; any excess goes to USDC.
+ * Rounding is done on the legs so that WETH and cbBTC equal their partner legs exactly.
+ */
+export function buildTargets(legs: number[], partners: string[], s: any) {
   const n = s.slots.length;
+  const stock = Array.from({ length: n }, (_, i) => legs[2 * i]);
+  const leg = Array.from({ length: n }, (_, i) => legs[2 * i + 1]);
   const maxSlot = s.maxSlotBps / 1e4 - 1e-6;
   for (let i = 0; i < n; i++) {
-    const w = out[2 * i] + out[2 * i + 1];
-    if (w > maxSlot) { const f = maxSlot / w; out[2 * i] *= f; out[2 * i + 1] *= f; }
+    const w = stock[i] + leg[i];
+    if (w > maxSlot) { const f = maxSlot / w; stock[i] *= f; leg[i] *= f; }
   }
   for (const [coin, capBps] of [["ETH", s.ethCapBps], ["BTC", s.btcCapBps]] as const) {
-    const ids = s.slots.map((x: any, i: number) => (x.numeraire === coin ? i : -1)).filter((i: number) => i >= 0);
-    const e = ids.reduce((a: number, i: number) => a + out[2 * i + 1], 0);
+    const ids = partners.map((p, i) => (p === coin ? i : -1)).filter((i) => i >= 0);
+    const e = ids.reduce((a, i) => a + leg[i], 0);
     const cap = capBps / 1e4 - 1e-6;
-    if (e > cap) for (const i of ids) out[2 * i + 1] *= cap / e;
+    if (e > cap) for (const i of ids) leg[i] *= cap / e;
   }
-  out[2 * n] = 0;
-  out[2 * n] = Math.max(0, 1 - out.reduce((a, v) => a + v, 0));
-  return out;
-}
-
-function toWei(legs: number[]): bigint[] {
-  const w = legs.slice(0, -1).map((x) => BigInt(Math.floor(x * 1e12)) * 1_000_000n);
-  const sum = w.reduce((a, v) => a + v, 0n);
-  return [...w, 10n ** 18n - sum];
+  const wei = (x: number) => BigInt(Math.floor(Math.max(0, x) * 1e12)) * 1_000_000n;
+  const stockW = stock.map(wei);
+  const legW = leg.map(wei);
+  const sumBy = (code: string) => legW.reduce((a, v, i) => (partners[i] === code ? a + v : a), 0n);
+  const weth = sumBy("ETH"), cbbtc = sumBy("BTC");
+  const usdc = 10n ** 18n - stockW.reduce((a, v) => a + v, 0n) - weth - cbbtc;
+  return { weights: [...stockW, weth, cbbtc, usdc], partners: partners.map((p) => PARTNER_CODE[p]), partnerWeights: legW };
 }
 
 async function main() {
@@ -75,20 +81,22 @@ async function main() {
     const spec = STRATEGIES.find((x) => x.id === s.engineStrategy)!;
     const v = VARIANTS.find((x) => x.id === s.variant)!;
     const fund = d.tvlCapUsd;
-    const r = simulate(spec, m, v.params, (a, frac) => frac * costAt(curves[a], frac * fund));
-    const legs = enforceCaps(r.lastLegs, s);
-    const weights = toWei(legs);
-    const dataHash = keccak256(toHex(JSON.stringify({ strategy: s.key, variant: s.variant, lastDate, digest, sources: ["tiingo adjClose", "coinbase exchange daily candles"] })));
-    const [cur, , updatedAt] = (await pub.readContract({ address: C.VirarSignalOracle, abi: oracleAbi, functionName: "targets", args: [BigInt(d.id)] })) as any;
-    const same = cur.length === weights.length && cur.every((x: bigint, i: number) => x === weights[i]);
+    const params = { ...v.params, dynamicPartners: !!s.dynamicPartners };
+    const r = simulate(spec, m, params, (a, frac) => frac * costAt(curves[a], frac * fund));
+    const { weights, partners, partnerWeights } = buildTargets(r.lastLegs, r.lastPartners, s);
+    const dataHash = keccak256(toHex(JSON.stringify({ strategy: s.key, variant: s.variant, dynamicPartners: !!s.dynamicPartners, lastDate, digest, sources: ["tiingo adjClose", "coinbase exchange daily candles"] })));
+    const [cur, curPartners, , updatedAt] = (await pub.readContract({ address: C.VirarSignalOracle, abi: oracleAbi, functionName: "targets", args: [BigInt(d.id)] })) as any;
+    const same = cur.length === weights.length && cur.every((x: bigint, i: number) => x === weights[i])
+      && curPartners.every((x: number, i: number) => x === partners[i]);
     const live = await pub.readContract({ address: C.VirarSignalOracle, abi: oracleAbi, functionName: "feedsLive", args: [BigInt(d.id)] });
     const entry: any = { id: d.id, key: s.key, variant: s.variant, lastDate, lastTradeDate: r.lastTradeDate,
-      slots: r.final.map((x) => ({ slot: x.slot, score: x.score, stockShare: x.share })), weights: weights.map(String), dataHash, changed: !same };
+      slots: r.final.map((x) => ({ pair: x.label, partner: x.partner, score: x.score, stockShare: x.share })),
+      weights: weights.map(String), partners, partnerWeights: partnerWeights.map(String), dataHash, changed: !same };
     if (!live) entry.skipped = "feeds not live";
     else if (same && Date.now() / 1000 - Number(updatedAt) < 2 * 86400) entry.skipped = "unchanged and fresh";
     else if (flag("--dry-run")) entry.skipped = "dry run";
-    else entry.tx = await send(C.VirarSignalOracle, encodeFunctionData({ abi: oracleAbi, functionName: "postTargets", args: [BigInt(d.id), weights, dataHash] }));
-    console.log(`${s.key.padEnd(14)} ${s.variant} ${entry.slots.map((x: any) => `${x.slot} ${x.score > 0 ? "+" : ""}${x.score}`).join(", ")} -> ${entry.tx ?? entry.skipped}`);
+    else entry.tx = await send(C.VirarSignalOracle, encodeFunctionData({ abi: oracleAbi, functionName: "postTargets", args: [BigInt(d.id), weights, partners, partnerWeights, dataHash] }));
+    console.log(`${s.key.padEnd(14)} ${s.variant} ${entry.slots.map((x: any) => `${x.pair} ${x.score > 0 ? "+" : ""}${x.score}`).join(", ")} -> ${entry.tx ?? entry.skipped}`);
     report.push(entry);
   }
   const outDir = resolve(HERE, "out");

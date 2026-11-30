@@ -33,6 +33,8 @@ async function main() {
   check(eq(await read(C.VirarFeeModule, "VirarFeeModule", "treasury"), d.admin), "fee treasury is ADMIN");
   check(eq(await read(C.VirarVault, "VirarVault", "rebalancer"), C.VirarRebalancer), "vault rebalancer is the Rebalancer");
   check(eq(await read(C.VirarVault, "VirarVault", "yieldAdapter"), C.VirarYieldAdapter), "vault yield adapter is the YieldAdapter");
+  const W = ["UsSession", "Feeds24x5"];
+  console.log(`instant window ${W[Number(await read(C.VirarVault, "VirarVault", "instantWindow"))]}, off-hours fee ${await read(C.VirarVault, "VirarVault", "offHoursFeeBps")} bps, trading window ${W[Number(await read(C.VirarRebalancer, "VirarRebalancer", "tradingWindow"))]}`);
   console.log(`global cap $${formatUnits(await read(C.VirarVault, "VirarVault", "globalCap"), 18)}, exit fee ${await read(C.VirarVault, "VirarVault", "exitFeeBps")} bps`);
   for (const s of d.strategies) {
     const cap = formatUnits(await read(C.VirarVault, "VirarVault", "tvlCap", [BigInt(s.id)]), 18);

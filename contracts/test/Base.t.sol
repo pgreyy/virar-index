@@ -64,19 +64,20 @@ abstract contract BaseTest is Test {
         rebalancer = new VirarRebalancer(owner, registry, oracle, vault);
         vault.setRebalancer(address(rebalancer));
         rebalancer.setRouter(address(router), address(router));
-        _createStrategy(); // id 0
-        _createStrategy(); // id 1
+        _createStrategy(false); // id 0
+        _createStrategy(false); // id 1
+        _createStrategy(true); // id 2: dynamic partners
         vault.openStrategy(0, "Virar Test 0", "VT0");
         vault.openStrategy(1, "Virar Test 1", "VT1");
         vm.stopPrank();
     }
 
     /// slots: NVDAc vs ETH, METAc vs USDC; slot cap 60%, ETH cap 40%, BTC cap 30%, fee 0.50%
-    function _createStrategy() internal returns (uint256) {
+    function _createStrategy(bool dynamic) internal returns (uint256) {
         VirarStrategyRegistry.Slot[] memory s = new VirarStrategyRegistry.Slot[](2);
         s[0] = VirarStrategyRegistry.Slot(address(nvda), VirarStrategyRegistry.Numeraire.ETH);
         s[1] = VirarStrategyRegistry.Slot(address(meta), VirarStrategyRegistry.Numeraire.USD);
-        return registry.create(VirarStrategyRegistry.Spec("Test", 6000, 4000, 3000, 2000, 50, true), s);
+        return registry.create(VirarStrategyRegistry.Spec("Test", 6000, 4000, 3000, 2000, 50, true, dynamic), s);
     }
 
     function _touchFeeds() internal {
@@ -91,9 +92,21 @@ abstract contract BaseTest is Test {
         (w[0], w[1], w[2], w[3], w[4]) = (a, b, c, d, e);
     }
 
+    /// @dev Takes the slot-leg layout of _weights (NVDA, its ETH leg, META, its USDC leg, buffer) and posts it in
+    /// the asset format [NVDA, META, WETH, cbBTC, USDC] with partners [WETH, USDC].
     function _post(uint256 id, uint256[] memory w) internal {
+        (uint256[] memory a, uint8[] memory p, uint256[] memory pw) = _assetFormat(w);
         vm.prank(keeper);
-        oracle.postTargets(id, w, keccak256(abi.encode(w)));
+        oracle.postTargets(id, a, p, pw, keccak256(abi.encode(a)));
+    }
+
+    function _assetFormat(uint256[] memory w) internal pure returns (uint256[] memory a, uint8[] memory p, uint256[] memory pw) {
+        a = new uint256[](5);
+        (a[0], a[1], a[2], a[3], a[4]) = (w[0], w[2], w[1], 0, w[3] + w[4]);
+        p = new uint8[](2);
+        (p[0], p[1]) = (1, 0);
+        pw = new uint256[](2);
+        (pw[0], pw[1]) = (w[1], w[3]);
     }
 
     /// @dev Builds swaps that close the batch's net exactly, with the mock router filling at `rateBps` of fair value.

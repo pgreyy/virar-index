@@ -17,7 +17,11 @@ async function main() {
   if (impersonate) await pub.request({ method: "anvil_impersonateAccount" as any, params: [d.admin] as any });
   for (const [name, addr] of Object.entries<Address>(d.contracts)) {
     const data = withSuffix(encodeFunctionData({ abi: artifact(name).abi, functionName: "acceptOwnership", args: [] } as any), builderSuffix());
-    if (!impersonate) { console.log(`${name}: to=${addr} data=${data}`); continue; }
+    if (!impersonate) {
+      console.log(`${name}: https://basescan.org/address/${addr}#writeContract -> Connect to Web3 with ADMIN, open "acceptOwnership", click Write`);
+      console.log(`    (or send to=${addr} data=${data} to include the Builder Code)`);
+      continue;
+    }
     const hash = (await pub.request({ method: "eth_sendTransaction" as any, params: [{ from: d.admin, to: addr, data }] as any })) as Hex;
     const r = await pub.waitForTransactionReceipt({ hash });
     console.log(`${name}.acceptOwnership ${r.status} ${hash}`);

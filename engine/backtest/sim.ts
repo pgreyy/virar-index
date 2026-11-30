@@ -23,17 +23,23 @@ export interface SimResult {
   tradedOneSided: number; // sum of one-sided traded notional / NAV
   costPaid: number; // sum of cost / NAV
   reweights: number;
-  lastLegs: number[]; // allocation right after the last trade: [stock_0, numeraire_0, ..., usdcBuffer], fractions of NAV
+  lastLegs: number[]; // allocation right after the last trade: [stock_0, partnerLeg_0, ..., usdcBuffer], fractions of NAV
+  lastPartners: Numeraire[]; // partner of each slot at the last trade
+  partnerSwitches: number;
+  partnerSwitchDates: string[];
   lastTradeDate: string;
   tradedDaily: number[]; // one-sided traded notional / NAV, per day
   costDaily: number[]; // cost / NAV, per day
-  final: { slot: string; score: number; share: number; weight: number }[];
+  final: { slot: string; label: string; partner: Numeraire; score: number; share: number; weight: number }[];
   bufferFinal: number;
 }
 
 const ASSETS: Asset[] = [...TICKERS, "ETH", "BTC"];
 const idx = (a: Asset) => ASSETS.indexOf(a);
 const slotName = (s: { stock: Ticker; num: Numeraire }) => `${s.stock}c/${s.num === "BTC" ? "cbBTC" : s.num === "USD" ? "USDC" : "ETH"}`;
+const partnerName = (p: Numeraire) => (p === "BTC" ? "BTC" : p === "USD" ? "USDC" : "ETH");
+/** Pair label with the majority asset first, e.g. "BTC/GOOGL" when cbBTC holds most of the slot. */
+export const pairLabel = (stock: Ticker, p: Numeraire, share: number) => (share >= 0.5 ? `${stock}/${partnerName(p)}` : `${partnerName(p)}/${stock}`);
 
 function scoreAt(ratio: number[], t: number, horizons: number[]): number {
   let sc = 0;
@@ -93,8 +99,29 @@ export function simulate(spec: StrategySpec, m: Market, P: Params, costFn: CostF
   const delta = P.ewmaCom / (P.ewmaCom + 1);
   const start = Math.max(...P.horizons);
 
-  // ratio series per slot
-  const ratio = spec.slots.map((s) => m.px[s.stock].map((v, t) => (s.num === "USD" ? v : v / m.px[s.num][t])));
+  // partners: fixed from the spec, or chosen daily (dual momentum) when P.dynamicPartners
+  let partner: Numeraire[] = spec.slots.map((s) => s.num);
+  const pxOf = (p: Numeraire, t: number) => (p === "USD" ? 1 : m.px[p][t]);
+  /** stock-vs-partner votes on the ratio stock / partner */
+  const pairScore = (i: number, p: Numeraire, t: number) => {
+    let sc = 0;
+    const st = m.px[spec.slots[i].stock];
+    for (const h of P.horizons) sc += Math.log(st[t] / pxOf(p, t)) - Math.log(st[t - h] / pxOf(p, t - h)) >= 0 ? 1 : -1;
+    return sc;
+  };
+  /** partner votes vs USD (USDC scores 0) */
+  const partnerScore = (p: Numeraire, t: number) => {
+    if (p === "USD") return 0;
+    let sc = 0;
+    for (const h of P.horizons) sc += Math.log(m.px[p][t]) - Math.log(m.px[p][t - h]) >= 0 ? 1 : -1;
+    return sc;
+  };
+  const ranking = (t: number): Numeraire[] =>
+    (["USD", "ETH", "BTC"] as Numeraire[]).map((p) => ({ p, sc: partnerScore(p, t) })).sort((a, b) => b.sc - a.sc).map((x) => x.p);
+  const partnerPending: (Numeraire | null)[] = new Array(n).fill(null);
+  const partnerCount = new Array(n).fill(0);
+  let partnerSwitches = 0;
+  const partnerSwitchDates: string[] = [];
 
   // EWMA mean and covariance of daily asset returns (stocks, ETH, BTC)
   const k = ASSETS.length;
@@ -113,7 +140,7 @@ export function simulate(spec: StrategySpec, m: Market, P: Params, costFn: CostF
     const B = spec.slots.map((s, i) => {
       const row = new Array(k).fill(0);
       row[idx(s.stock)] = shares[i];
-      if (s.num !== "USD") row[idx(s.num as Asset)] = 1 - shares[i];
+      if (partner[i] !== "USD") row[idx(partner[i] as Asset)] = 1 - shares[i];
       return row;
     });
     return B.map((bi, i) => B.map((bj) => {
@@ -135,7 +162,7 @@ export function simulate(spec: StrategySpec, m: Market, P: Params, costFn: CostF
 
   const nav: number[] = [], dates: string[] = [], flips: Flip[] = [];
   const tradedDaily: number[] = [], costDaily: number[] = [];
-  let lastLegs: number[] = [], lastTradeDate = "", curDate = "";
+  let lastLegs: number[] = [], lastPartners: Numeraire[] = [], lastTradeDate = "", curDate = "";
   let dayTraded = 0, dayCost = 0;
   let blocked = 0, blockedReweight = 0, traded = 0, costPaid = 0, reweights = 0;
   const total = () => stk.reduce((a, v) => a + v, 0) + num.reduce((a, v) => a + v, 0) + buf;
@@ -145,13 +172,15 @@ export function simulate(spec: StrategySpec, m: Market, P: Params, costFn: CostF
   };
 
   /** Net trades per asset between current and new holdings; charge costs; return the cost fraction of NAV. */
-  const execute = (nStk: number[], nNum: number[], nBuf: number, charge: boolean) => {
+  const execute = (nStk: number[], nNum: number[], nBuf: number, charge: boolean, nPartner: Numeraire[] = partner) => {
     const V = total();
     const delta: Partial<Record<Asset, number>> = {};
     spec.slots.forEach((s, i) => {
       delta[s.stock] = (delta[s.stock] ?? 0) + nStk[i] - stk[i];
-      if (s.num !== "USD") delta[s.num as Asset] = (delta[s.num as Asset] ?? 0) + nNum[i] - num[i];
+      if (partner[i] !== "USD") delta[partner[i] as Asset] = (delta[partner[i] as Asset] ?? 0) - num[i];
+      if (nPartner[i] !== "USD") delta[nPartner[i] as Asset] = (delta[nPartner[i] as Asset] ?? 0) + nNum[i];
     });
+    partner = [...nPartner];
     let cost = 0, gross = 0;
     for (const [a, d] of Object.entries(delta) as [Asset, number][]) {
       const f = Math.abs(d) / V;
@@ -159,7 +188,7 @@ export function simulate(spec: StrategySpec, m: Market, P: Params, costFn: CostF
       if (charge) cost += legCost(a, f);
     }
     stk = nStk; num = nNum; buf = nBuf;
-    { const V2 = total(); lastLegs = [...spec.slots.flatMap((_, i) => [stk[i] / V2, num[i] / V2]), buf / V2]; lastTradeDate = curDate; }
+    { const V2 = total(); lastLegs = [...spec.slots.flatMap((_, i) => [stk[i] / V2, num[i] / V2]), buf / V2]; lastPartners = [...partner]; lastTradeDate = curDate; }
     if (charge) {
       const keep = 1 - cost;
       stk = stk.map((v) => v * keep); num = num.map((v) => v * keep); buf *= keep;
@@ -168,11 +197,11 @@ export function simulate(spec: StrategySpec, m: Market, P: Params, costFn: CostF
   };
 
   /** Cap each numeraire's share of NAV; excess goes to the USDC buffer. Works on value arrays. */
-  const applyNumCaps = (nStk: number[], nNum: number[], nBuf: number) => {
+  const applyNumCaps = (nStk: number[], nNum: number[], nBuf: number, nPartner: Numeraire[] = partner) => {
     const V = nStk.reduce((a, v) => a + v, 0) + nNum.reduce((a, v) => a + v, 0) + nBuf;
     const out = [...nNum];
     for (const [coin, cap] of Object.entries(P.numeraireCap)) {
-      const ids = spec.slots.map((s, i) => (s.num === coin ? i : -1)).filter((i) => i >= 0);
+      const ids = spec.slots.map((_, i) => (nPartner[i] === coin ? i : -1)).filter((i) => i >= 0);
       const exp = ids.reduce((a, i) => a + out[i], 0) / V;
       if (exp > cap) {
         const f = cap / exp;
@@ -199,6 +228,62 @@ export function simulate(spec: StrategySpec, m: Market, P: Params, costFn: CostF
     return { nStk, nNum, nBuf };
   };
 
+  /**
+   * Dual momentum partner choice (runs before the stock signal each day):
+   * preferred partner = best of WETH / cbBTC / USDC by votes vs USD (USDC = 0); a slot switches only when the
+   * preferred partner leads its current partner by at least 1 vote for P.partnerHoldDays checks in a row. Then, if the
+   * ETH or BTC cap would be breached, the slots with the weakest stock-vs-partner score move to their next-best partner.
+   * A switched slot takes the new pair's score at once. On the first day partners are set without waiting.
+   */
+  const choosePartners = (t: number) => {
+    const rank = ranking(t);
+    const nPartner = [...partner];
+    const first = t === start;
+    for (let i = 0; i < n; i++) {
+      const best = rank[0];
+      if (first) { nPartner[i] = best; continue; }
+      if (best !== partner[i] && partnerScore(best, t) - partnerScore(partner[i], t) >= 1) {
+        if (partnerPending[i] === best) partnerCount[i]++;
+        else { partnerPending[i] = best; partnerCount[i] = 1; }
+        if (partnerCount[i] >= P.partnerHoldDays) { nPartner[i] = best; partnerPending[i] = null; partnerCount[i] = 0; }
+      } else { partnerPending[i] = null; partnerCount[i] = 0; }
+    }
+    // caps: estimate each slot's partner value with the share it would hold under that partner
+    const V = first ? 1 : total();
+    const slotV = spec.slots.map((_, i) => (first ? 1 / n : (stk[i] + num[i]) / V));
+    const shareFor = (i: number, p: Numeraire) =>
+      (p === partner[i] && !first ? shares[i] : P.shareByScore[pairScore(i, p, t)]);
+    const full = new Set<Numeraire>(); // coins that hit their cap today take no more slots
+    for (let guard = 0; guard < 2 * n; guard++) {
+      let changed = false;
+      for (const [coin, cap] of Object.entries(P.numeraireCap) as [Numeraire, number][]) {
+        const ids = spec.slots.map((_, i) => i).filter((i) => nPartner[i] === coin);
+        const exp = ids.reduce((a, i) => a + slotV[i] * (1 - shareFor(i, coin)), 0);
+        if (exp <= cap || !ids.length) continue;
+        full.add(coin);
+        const weakest = ids.sort((a, b) => pairScore(a, coin, t) - pairScore(b, coin, t))[0];
+        nPartner[weakest] = rank.find((p) => p !== coin && !full.has(p)) ?? "USD";
+        changed = true;
+      }
+      if (!changed) break;
+    }
+    if (first) { partner = nPartner; return; }
+    const switched = spec.slots.map((_, i) => i).filter((i) => nPartner[i] !== partner[i]);
+    if (!switched.length) return;
+    const nStk = [...stk], nNum0 = [...num];
+    for (const i of switched) {
+      const sc = pairScore(i, nPartner[i], t);
+      const sh = P.shareByScore[sc];
+      const sv = stk[i] + num[i];
+      nStk[i] = sv * sh; nNum0[i] = sv * (1 - sh);
+      shares[i] = sh; active[i] = sc; pending[i] = null; pendingCount[i] = 0; lastChange[i] = t;
+      partnerSwitches++;
+      partnerSwitchDates.push(curDate);
+    }
+    const { nNum, nBuf } = applyNumCaps(nStk, nNum0, buf, nPartner);
+    execute(nStk, nNum, nBuf, true, nPartner);
+  };
+
   for (let t = start; t < T; t++) {
     curDate = m.dates[t];
     // 1. mark to market from t-1 to t
@@ -208,14 +293,15 @@ export function simulate(spec: StrategySpec, m: Market, P: Params, costFn: CostF
       const cryGrow = Math.pow(1 + P.cryptoApy, days / 365);
       spec.slots.forEach((s, i) => {
         stk[i] *= m.px[s.stock][t] / m.px[s.stock][t - 1];
-        num[i] *= s.num === "USD" ? usdGrow : (m.px[s.num as Asset][t] / m.px[s.num as Asset][t - 1]) * cryGrow;
+        num[i] *= partner[i] === "USD" ? usdGrow : (m.px[partner[i] as Asset][t] / m.px[partner[i] as Asset][t - 1]) * cryGrow;
       });
       buf *= usdGrow;
     }
 
     // 2. signals
     dayTraded = 0; dayCost = 0;
-    const scores = ratio.map((r) => scoreAt(r, t, P.horizons));
+    if (P.dynamicPartners) choosePartners(t);
+    const scores = spec.slots.map((_, i) => pairScore(i, partner[i], t));
     if (t === start) {
       for (let i = 0; i < n; i++) { active[i] = scores[i]; shares[i] = P.shareByScore[scores[i]]; }
       buf = 1; // start at NAV 1 in USDC, build the first target without charging costs
@@ -237,9 +323,9 @@ export function simulate(spec: StrategySpec, m: Market, P: Params, costFn: CostF
         const moveFrac = (Math.abs(newShare - shares[i]) * slotV) / V;
         if (moveFrac <= 0) { active[i] = s; continue; }
         const slot = spec.slots[i];
-        const expCost = legCost(slot.stock, moveFrac) + (slot.num === "USD" ? 0 : legCost(slot.num as Asset, moveFrac));
+        const expCost = legCost(slot.stock, moveFrac) + (partner[i] === "USD" ? 0 : legCost(partner[i] as Asset, moveFrac));
         if (expCost / moveFrac > P.costGate) { blocked++; continue; }
-        flips.push({ date: m.dates[t], slot: slotName(slot), from: shares[i], to: newShare, score: s });
+        flips.push({ date: m.dates[t], slot: slotName({ stock: slot.stock, num: partner[i] }), from: shares[i], to: newShare, score: s });
         const nStk = [...stk], nNum0 = [...num];
         nStk[i] = slotV * newShare; nNum0[i] = slotV * (1 - newShare);
         shares[i] = newShare; active[i] = s; lastChange[i] = t; pending[i] = null; pendingCount[i] = 0;
@@ -256,10 +342,10 @@ export function simulate(spec: StrategySpec, m: Market, P: Params, costFn: CostF
         for (let i = 0; i < n; i++) {
           const s = spec.slots[i];
           const dS = Math.abs(tg.nStk[i] - stk[i]) / V;
-          const dN = s.num === "USD" ? 0 : Math.abs(tg.nNum[i] - num[i]) / V;
+          const dN = partner[i] === "USD" ? 0 : Math.abs(tg.nNum[i] - num[i]) / V;
           const change = Math.max(dS, dN);
           if (change < 1e-9) continue;
-          const c = legCost(s.stock, dS) + (s.num === "USD" ? 0 : legCost(s.num as Asset, dN));
+          const c = legCost(s.stock, dS) + (partner[i] === "USD" ? 0 : legCost(partner[i] as Asset, dN));
           if (c / change > P.costGate) {
             tg.nStk[i] = stk[i]; tg.nNum[i] = num[i];
             targetW[i] = (stk[i] + num[i]) / V;
@@ -285,7 +371,9 @@ export function simulate(spec: StrategySpec, m: Market, P: Params, costFn: CostF
   const V = total();
   return {
     dates, nav, flips, blocked, blockedReweight, tradedOneSided: traded / 2, costPaid, reweights, tradedDaily, costDaily, lastLegs, lastTradeDate,
-    final: spec.slots.map((s, i) => ({ slot: slotName(s), score: active[i], share: shares[i], weight: (stk[i] + num[i]) / V })),
+    lastPartners, partnerSwitches, partnerSwitchDates,
+    final: spec.slots.map((s, i) => ({ slot: slotName({ stock: s.stock, num: partner[i] }), label: pairLabel(s.stock, partner[i], shares[i]),
+      partner: partner[i], score: active[i], share: shares[i], weight: (stk[i] + num[i]) / V })),
     bufferFinal: buf / V,
   };
 }

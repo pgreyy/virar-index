@@ -84,7 +84,7 @@ async function main() {
   const num = { USD: 0, ETH: 1, BTC: 2 } as Record<string, number>;
   for (const s of cfg.strategies) {
     await call(`registry.create ${s.key}`, registry, "VirarStrategyRegistry", "create", [
-      { name: s.name, maxSlotBps: s.maxSlotBps, ethCapBps: s.ethCapBps, btcCapBps: s.btcCapBps, volTargetBps: s.volTargetBps, feeBps: s.feeBps, active: true },
+      { name: s.name, maxSlotBps: s.maxSlotBps, ethCapBps: s.ethCapBps, btcCapBps: s.btcCapBps, volTargetBps: s.volTargetBps, feeBps: s.feeBps, active: true, dynamicPartners: !!s.dynamicPartners },
       s.slots.map((x: any) => ({ stock: cfg.stocks[x.stock].token, numeraire: num[x.numeraire] })),
     ]);
   }
@@ -106,6 +106,13 @@ async function main() {
   if (Number(await read(vault, "VirarVault", "exitFeeBps")) !== cfg.vault.exitFeeBps) {
     await call("vault.setExitFeeBps", vault, "VirarVault", "setExitFeeBps", [cfg.vault.exitFeeBps]);
   }
+  const WINDOW = { UsSession: 0, Feeds24x5: 1 } as Record<string, number>;
+  if (Number(await read(vault, "VirarVault", "offHoursFeeBps")) !== cfg.vault.offHoursFeeBps) {
+    await call("vault.setOffHoursFeeBps", vault, "VirarVault", "setOffHoursFeeBps", [cfg.vault.offHoursFeeBps]);
+  }
+  if (Number(await read(vault, "VirarVault", "instantWindow")) !== WINDOW[cfg.vault.instantWindow]) {
+    await call("vault.setInstantWindow", vault, "VirarVault", "setInstantWindow", [WINDOW[cfg.vault.instantWindow]]);
+  }
   await call("vault.setRebalancer", vault, "VirarVault", "setRebalancer", [rebalancer]);
   await call("vault.setYieldAdapter", vault, "VirarVault", "setYieldAdapter", [adapter]);
 
@@ -114,6 +121,9 @@ async function main() {
     maxSlippageBps: p.maxSlippageBps, basisBandBps: p.basisBandBps, maxChunkUsd: parseUnits(String(p.maxChunkUsd), 18),
     dustUsd: parseUnits(String(p.dustUsd), 18), maxTargetAge: BigInt(p.maxTargetAgeSec), keeperTipUsdc: BigInt(p.keeperTipUsdc),
   }]);
+  if (Number(await read(rebalancer, "VirarRebalancer", "tradingWindow")) !== WINDOW[cfg.rebalancer.tradingWindow]) {
+    await call("rebalancer.setTradingWindow", rebalancer, "VirarRebalancer", "setTradingWindow", [WINDOW[cfg.rebalancer.tradingWindow]]);
+  }
   for (const r of cfg.routers) await call(`rebalancer.setRouter ${r.name.split(" ")[0]}`, rebalancer, "VirarRebalancer", "setRouter", [r.router, r.spender]);
   for (const [k, a] of Object.entries<string>(cfg.aave.aTokens)) await call(`adapter.setAToken ${k}`, adapter, "VirarYieldAdapter", "setAToken", [(T as any)[k], a]);
 

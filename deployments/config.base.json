@@ -82,13 +82,17 @@
     "maxSlippageBps": 100,
     "basisBandBps": 150,
     "maxChunkUsd": 10000,
-    "dustUsd": 5,
+    "dustUsd": 2,
     "maxTargetAgeSec": 345600,
-    "keeperTipUsdc": 0
+    "keeperTipUsdc": 0,
+    "_minTrade": "The keeper skips any asset whose net trade is under dustUsd; the contract accepts that residual. $2 lets the $20 smoke deposit trade.",
+    "tradingWindow": "UsSession"
   },
   "vault": {
     "globalCapUsd": 400000,
-    "exitFeeBps": 10
+    "exitFeeBps": 10,
+    "instantWindow": "UsSession",
+    "offHoursFeeBps": 50
   },
   "strategies": [
     {
@@ -136,7 +140,8 @@
       "btcCapBps": 3000,
       "volTargetBps": 2000,
       "feeBps": 50,
-      "tvlCapUsd": null
+      "tvlCapUsd": null,
+      "dynamicPartners": true
     },
     {
       "key": "ai-eth",
@@ -167,7 +172,8 @@
       "btcCapBps": 3000,
       "volTargetBps": 2000,
       "feeBps": 50,
-      "tvlCapUsd": null
+      "tvlCapUsd": null,
+      "dynamicPartners": false
     },
     {
       "key": "saylor",
@@ -186,7 +192,8 @@
       "btcCapBps": 3000,
       "volTargetBps": 2000,
       "feeBps": 50,
-      "tvlCapUsd": null
+      "tvlCapUsd": null,
+      "dynamicPartners": false
     },
     {
       "key": "defensive",
@@ -225,7 +232,8 @@
       "btcCapBps": 3000,
       "volTargetBps": 2000,
       "feeBps": 50,
-      "tvlCapUsd": null
+      "tvlCapUsd": null,
+      "dynamicPartners": false
     },
     {
       "key": "ai-eth-octane",
@@ -256,7 +264,8 @@
       "btcCapBps": 3000,
       "volTargetBps": 4000,
       "feeBps": 50,
-      "tvlCapUsd": null
+      "tvlCapUsd": null,
+      "dynamicPartners": false
     },
     {
       "key": "saylor-octane",
@@ -275,7 +284,8 @@
       "btcCapBps": 3000,
       "volTargetBps": 4000,
       "feeBps": 50,
-      "tvlCapUsd": null
+      "tvlCapUsd": null,
+      "dynamicPartners": false
     }
   ]
 }

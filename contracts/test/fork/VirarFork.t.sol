@@ -22,6 +22,8 @@ contract VirarForkTest is Test {
     address constant CBBTC = 0xcbB7C0000aB88B473b1f5aFd9ef808440eed33Bf;
     address constant NVDA = 0xb20000000000000000000078ee7ce2fE4908108C;
     address constant NVDA_FEED = 0x04689a41629776563E6822F76f2e57D148d28513;
+    address constant ETH_FEED = 0x71041dddad3595F9CEd3DcCFBe3D1F4b0a16Bb70;
+    address constant BTC_FEED = 0x64c911996D3c6aC71f9b455B1E8E7266BcbD848F;
     address constant NVDA_POOL = 0xF668e21993f0ACd7ab00BB1cFbAeD0df28A3C8EC; // Aerodrome NVDAc/USDC, source of test NVDAc
     address constant AAVE_POOL = 0xA238Dd80C259a72e81d7e4664a9801593F98d1c5;
     address constant A_USDC = 0x4e65fE4DbA92790696d040ac24Aa414708F5c0AB;
@@ -38,9 +40,11 @@ contract VirarForkTest is Test {
         _warpToUsHours();
         registry = new VirarStrategyRegistry(address(this), USDC, WETH, CBBTC);
         registry.setAsset(NVDA, NVDA_FEED, 86400, true);
+        registry.setAsset(WETH, ETH_FEED, 1200, false);
+        registry.setAsset(CBBTC, BTC_FEED, 1200, false);
         VirarStrategyRegistry.Slot[] memory s = new VirarStrategyRegistry.Slot[](1);
         s[0] = VirarStrategyRegistry.Slot(NVDA, VirarStrategyRegistry.Numeraire.USD);
-        registry.create(VirarStrategyRegistry.Spec("Fork", 10_000, 4000, 3000, 2000, 50, true), s);
+        registry.create(VirarStrategyRegistry.Spec("Fork", 10_000, 4000, 3000, 2000, 50, true, false), s);
         oracle = new VirarSignalOracle(address(this), registry, address(this));
         vault = new VirarVault(address(this), registry, oracle, new VirarFeeModule(address(this), address(this)));
         rebalancer = new VirarRebalancer(address(this), registry, oracle, vault);
@@ -60,9 +64,12 @@ contract VirarForkTest is Test {
     }
 
     function _refreshFeed() internal {
-        (uint80 id, int256 answer,,,) = IAggregatorV3(NVDA_FEED).latestRoundData();
-        vm.mockCall(NVDA_FEED, abi.encodeWithSelector(IAggregatorV3.latestRoundData.selector),
-            abi.encode(id, answer, block.timestamp - 60, block.timestamp - 60, id));
+        address[3] memory feeds = [NVDA_FEED, ETH_FEED, BTC_FEED];
+        for (uint256 i; i < 3; i++) {
+            (uint80 id, int256 answer,,,) = IAggregatorV3(feeds[i]).latestRoundData();
+            vm.mockCall(feeds[i], abi.encodeWithSelector(IAggregatorV3.latestRoundData.selector),
+                abi.encode(id, answer, block.timestamp - 60, block.timestamp - 60, id));
+        }
     }
 
     function _kyber(address tokenIn, address tokenOut, uint256 amountIn, address who)
@@ -99,9 +106,9 @@ contract VirarForkTest is Test {
         IERC20(NVDA).transfer(address(vault), x);
         vault.setRebalancer(address(rebalancer));
 
-        uint256[] memory w = new uint256[](3);
-        w[2] = 1e18; // target: all USDC
-        oracle.postTargets(0, w, bytes32("fork"));
+        uint256[] memory w = new uint256[](4); // [NVDAc, WETH, cbBTC, USDC]
+        w[3] = 1e18; // target: all USDC
+        oracle.postTargets(0, w, new uint8[](1), new uint256[](1), bytes32("fork"));
         uint256[] memory ids = new uint256[](1);
         (, int256[] memory net) = rebalancer.preview(ids);
         assertEq(net[0], -int256(x));

@@ -4,6 +4,10 @@ pragma solidity ^0.8.28;
 /// @notice New York time helpers. US daylight saving: second Sunday of March 02:00 to first Sunday of November 02:00.
 /// Market holidays are not modelled; feed staleness checks catch frozen feeds.
 library VirarSession {
+    /// @notice When trading or instant deposits/redemptions are allowed.
+    /// UsSession: US regular hours only. Feeds24x5: whenever the Chainlink feeds are live.
+    enum Window { UsSession, Feeds24x5 }
+
     uint256 internal constant DAY = 86400;
 
     /// @dev Days since 1970-01-01 for a civil date (Howard Hinnant's algorithm).

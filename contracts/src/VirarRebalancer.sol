@@ -61,10 +61,12 @@ contract VirarRebalancer is Ownable2Step, Pausable, ReentrancyGuard {
     address public immutable usdc;
 
     Params public params;
+    VirarSession.Window public tradingWindow; // default UsSession
     mapping(address => address) public spenderOf; // router => address that pulls tokens (0 = not whitelisted)
 
     event RouterSet(address router, address spender);
     event ParamsSet(Params p);
+    event TradingWindowSet(VirarSession.Window window);
     event SwapExecuted(address indexed router, address tokenIn, address tokenOut, uint256 spent, uint256 received, uint256 fairOut);
     event Executed(address indexed caller, uint256 strategies, uint256 swaps, int256 executionPnlUsdc, uint256 tip);
 
@@ -109,6 +111,13 @@ contract VirarRebalancer is Ownable2Step, Pausable, ReentrancyGuard {
         emit ParamsSet(p);
     }
 
+    /// @notice UsSession: trade only in US regular hours. Feeds24x5: trade whenever the strategies' feeds are live
+    /// (checked per strategy); the basis gate and min-out apply in both modes.
+    function setTradingWindow(VirarSession.Window w) external onlyOwner {
+        tradingWindow = w;
+        emit TradingWindowSet(w);
+    }
+
     function pause() external onlyOwner {
         _pause();
     }
@@ -118,7 +127,9 @@ contract VirarRebalancer is Ownable2Step, Pausable, ReentrancyGuard {
     }
 
     function execute(uint256[] calldata ids, Swap[] calldata swaps) external nonReentrant whenNotPaused returns (uint256 tip) {
-        if (!VirarSession.isUsMarketOpen(block.timestamp)) revert OutsideUsHours();
+        if (tradingWindow == VirarSession.Window.UsSession && !VirarSession.isUsMarketOpen(block.timestamp)) {
+            revert OutsideUsHours();
+        }
         Ctx memory c = _plan(ids);
         for (uint256 s; s < swaps.length; s++) _swap(c, swaps[s]);
         for (uint256 j; j < c.toks.length; j++) {
@@ -159,25 +170,24 @@ contract VirarRebalancer is Ownable2Step, Pausable, ReentrancyGuard {
         for (uint256 k; k < ids.length; k++) {
             uint256 id = ids[k];
             if (!oracle.feedsLive(id)) revert FeedsNotLive(id);
-            (uint256[] memory w,, uint64 updatedAt,) = oracle.targets(id);
+            (uint256[] memory w,,, uint64 updatedAt,) = oracle.targets(id);
             if (w.length == 0 || block.timestamp - updatedAt > params.maxTargetAge) revert StaleTargets(id);
             c.navs[k] = vault.nav(id);
             c.target[k] = new uint256[](nt);
             c.held[k] = new uint256[](nt);
             VirarStrategyRegistry.Slot[] memory slots = registry.slots(id);
             uint256 navK = c.navs[k];
-            for (uint256 i; i < slots.length; i++) {
+            uint256 n = slots.length;
+            // asset weights: [stock_0 .. stock_{n-1}, WETH, cbBTC, USDC]
+            for (uint256 i; i < n; i++) {
                 uint256 js = _idx(c.toks, slots[i].stock);
-                c.target[k][js] += VirarPricing.units(w[2 * i] * navK / 1e18, c.prices[js], c.decs[js]);
-                uint256 numUsd = w[2 * i + 1] * navK / 1e18;
-                if (slots[i].numeraire == VirarStrategyRegistry.Numeraire.USD) {
-                    c.usdcTarget[k] += int256(numUsd / 1e12);
-                } else {
-                    uint256 jn = _idx(c.toks, registry.numeraireToken(slots[i].numeraire));
-                    c.target[k][jn] += VirarPricing.units(numUsd, c.prices[jn], c.decs[jn]);
-                }
+                c.target[k][js] += VirarPricing.units(w[i] * navK / 1e18, c.prices[js], c.decs[js]);
             }
-            c.usdcTarget[k] += int256(w[w.length - 1] * navK / 1e18 / 1e12);
+            uint256 jw = _idx(c.toks, registry.weth());
+            c.target[k][jw] += VirarPricing.units(w[n] * navK / 1e18, c.prices[jw], c.decs[jw]);
+            uint256 jb = _idx(c.toks, registry.cbBtc());
+            c.target[k][jb] += VirarPricing.units(w[n + 1] * navK / 1e18, c.prices[jb], c.decs[jb]);
+            c.usdcTarget[k] = int256(w[n + 2] * navK / 1e18 / 1e12);
             for (uint256 j; j < nt; j++) {
                 uint256 h = vault.holdings(id, c.toks[j]);
                 c.held[k][j] = h;

@@ -35,6 +35,8 @@ export const BASE = {
   usdcApy: 0.04,
   cryptoApy: 0, // Aave WETH/cbBTC yield not counted (spike: ~1.3% WETH, ~0% cbBTC)
   varianceFloor: 0.01 ** 2, // annualized; keeps an all-USDC slot solvable
+  dynamicPartners: false, // dual momentum partner choice (Flagship only, set per run)
+  partnerHoldDays: 10,
 };
 export type Params = typeof BASE;
 

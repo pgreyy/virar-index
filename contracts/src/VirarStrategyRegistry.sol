@@ -29,6 +29,7 @@ contract VirarStrategyRegistry is Ownable2Step {
         uint16 volTargetBps; // informational, used offchain
         uint16 feeBps; // streaming management fee, per year
         bool active;
+        bool dynamicPartners; // slots may pair with any of USDC, WETH, cbBTC (chosen offchain, checked by the oracle)
     }
 
     uint16 public constant MAX_FEE_BPS = 200;

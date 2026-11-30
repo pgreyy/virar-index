@@ -10,28 +10,43 @@ import { C, deployment, flag, keeperWallet, pub, send } from "./common.js";
 
 const USDC = TOKENS.USDC as Address;
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+/** Aggregator HTTP call with retries on network errors, 429 and 5xx (backoff 1s, 2s, 4s, 8s). */
+async function fetchRetry(url: string, init?: RequestInit, tries = 5): Promise<Response> {
+  let last: unknown;
+  for (let i = 0; i < tries; i++) {
+    try {
+      const r = await globalThis.fetch(url, init);
+      if (r.status !== 429 && r.status < 500) return r;
+      last = new Error(`HTTP ${r.status}`);
+    } catch (e) { last = e; }
+    await sleep(1000 * 2 ** i);
+  }
+  throw new Error(`${new URL(url).host}: ${(last as Error)?.message ?? last}`);
+}
+
 type Route = { router: Address; amountOut: bigint; data: Hex; source: string };
 
 async function kyber(tokenIn: Address, tokenOut: Address, amountIn: bigint, who: Address): Promise<Route | null> {
   const api = "https://aggregator-api.kyberswap.com/base/api/v1";
   const headers = { "x-client-id": "virar", "content-type": "application/json" };
-  const q: any = await (await fetch(`${api}/routes?tokenIn=${tokenIn}&tokenOut=${tokenOut}&amountIn=${amountIn}`, { headers })).json().catch(() => null);
+  const q: any = await (await fetchRetry(`${api}/routes?tokenIn=${tokenIn}&tokenOut=${tokenOut}&amountIn=${amountIn}`, { headers })).json().catch(() => null);
   if (!q?.data?.routeSummary) return null;
-  const b: any = await (await fetch(`${api}/route/build`, {
+  const b: any = await (await fetchRetry(`${api}/route/build`, {
     method: "POST", headers,
-    body: JSON.stringify({ routeSummary: q.data.routeSummary, sender: who, recipient: who, slippageTolerance: 50 }),
+    body: JSON.stringify({ routeSummary: q.data.routeSummary, sender: who, recipient: who, slippageTolerance: 100 }),
   })).json().catch(() => null);
   if (!b?.data?.data) return null;
   return { router: b.data.routerAddress, amountOut: BigInt(b.data.amountOut), data: b.data.data, source: "kyberswap" };
 }
 
 async function velora(tokenIn: Address, decIn: number, tokenOut: Address, decOut: number, amountIn: bigint, who: Address): Promise<Route | null> {
-  const p: any = await (await fetch(`https://api.paraswap.io/prices?srcToken=${tokenIn}&destToken=${tokenOut}&amount=${amountIn}&srcDecimals=${decIn}&destDecimals=${decOut}&side=SELL&network=8453&version=6.2`)).json().catch(() => null);
+  const p: any = await (await fetchRetry(`https://api.paraswap.io/prices?srcToken=${tokenIn}&destToken=${tokenOut}&amount=${amountIn}&srcDecimals=${decIn}&destDecimals=${decOut}&side=SELL&network=8453&version=6.2`)).json().catch(() => null);
   if (!p?.priceRoute) return null;
-  const t: any = await (await fetch("https://api.paraswap.io/transactions/8453?ignoreChecks=true&ignoreGasEstimate=true", {
+  const t: any = await (await fetchRetry("https://api.paraswap.io/transactions/8453?ignoreChecks=true&ignoreGasEstimate=true", {
     method: "POST", headers: { "content-type": "application/json" },
     body: JSON.stringify({ srcToken: tokenIn, srcDecimals: decIn, destToken: tokenOut, destDecimals: decOut, srcAmount: amountIn.toString(),
-      priceRoute: p.priceRoute, slippage: 50, userAddress: who, receiver: who, partner: "virar" }),
+      priceRoute: p.priceRoute, slippage: 100, userAddress: who, receiver: who, partner: "virar" }),
   })).json().catch(() => null);
   if (!t?.data) return null;
   return { router: t.to, amountOut: BigInt(p.priceRoute.destAmount), data: t.data, source: "velora" };
@@ -47,7 +62,8 @@ async function route(tokenIn: Address, decIn: number, tokenOut: Address, decOut:
 }
 
 async function main() {
-  if (!isUsMarketOpen() && !flag("--dry-run")) { console.log("US market closed; nothing to do"); return; }
+  const window = await pub.readContract({ address: C.VirarRebalancer, abi: rebalancerAbi, functionName: "tradingWindow" });
+  if (window === 0 && !isUsMarketOpen() && !flag("--dry-run")) { console.log("trading window is US session and the US market is closed; nothing to do"); return; }
   const ids: bigint[] = [];
   for (const s of deployment.strategies) {
     const [w] = (await pub.readContract({ address: C.VirarSignalOracle, abi: oracleAbi, functionName: "targets", args: [BigInt(s.id)] })) as any;
@@ -58,7 +74,7 @@ async function main() {
   const p: any = await pub.readContract({ address: C.VirarRebalancer, abi: rebalancerAbi, functionName: "params" });
   const [tokens, net] = await pub.readContract({ address: C.VirarRebalancer, abi: rebalancerAbi, functionName: "preview", args: [ids] });
   const chunkUsd = Number(formatUnits(p.maxChunkUsd, 18)) * 0.95;
-  const minTradeUsd = Number(formatUnits(p.dustUsd, 18)) * 2;
+  const minTradeUsd = Number(formatUnits(p.dustUsd, 18)); // smaller nets are left; the contract accepts them as dust
 
   const sells: any[] = [], buys: any[] = [];
   for (let j = 0; j < tokens.length; j++) {
@@ -94,8 +110,10 @@ async function main() {
   }
 
   const w = keeperWallet();
+  console.log(`simulating execute with ${swaps.length} swaps...`);
   await pub.simulateContract({ address: C.VirarRebalancer, abi: rebalancerAbi, functionName: "execute", args: [ids, swaps], account: w.account });
-  if (flag("--dry-run")) { console.log("simulation ok (dry run, not sent)"); return; }
+  console.log("simulation ok");
+  if (flag("--dry-run")) { console.log("dry run: not sent"); return; }
   const hash = await send(C.VirarRebalancer, encodeFunctionData({ abi: rebalancerAbi, functionName: "execute", args: [ids, swaps] }));
   console.log(`executed ${swaps.length} swaps for strategies ${ids.join(",")}: ${hash}`);
 }

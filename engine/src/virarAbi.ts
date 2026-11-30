@@ -2,8 +2,8 @@
 import { parseAbi } from "viem";
 
 export const oracleAbi = parseAbi([
-  "function postTargets(uint256 id, uint256[] weights, bytes32 dataHash)",
-  "function targets(uint256 id) view returns (uint256[] weights, bytes32 dataHash, uint64 updatedAt, uint64 version)",
+  "function postTargets(uint256 id, uint256[] weights, uint8[] partners, uint256[] partnerWeights, bytes32 dataHash)",
+  "function targets(uint256 id) view returns (uint256[] weights, uint8[] partners, bytes32 dataHash, uint64 updatedAt, uint64 version)",
   "function feedsLive(uint256 id) view returns (bool)",
   "function keeper() view returns (address)",
 ]);
@@ -15,6 +15,7 @@ export const rebalancerAbi = parseAbi([
   "function preview(uint256[] ids) view returns (address[] tokens, int256[] net)",
   "function params() view returns (Params)",
   "function spenderOf(address router) view returns (address)",
+  "function tradingWindow() view returns (uint8)",
   "error OutsideUsHours()",
   "error FeedsNotLive(uint256 id)",
   "error StaleTargets(uint256 id)",

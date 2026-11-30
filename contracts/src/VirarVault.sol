@@ -11,6 +11,7 @@ import {VirarSignalOracle} from "./VirarSignalOracle.sol";
 import {VirarFeeModule} from "./VirarFeeModule.sol";
 import {VirarShare} from "./VirarShare.sol";
 import {VirarPricing} from "./lib/VirarPricing.sol";
+import {VirarSession} from "./lib/VirarSession.sol";
 
 interface IVirarYieldAdapter {
     function parked(address token) external view returns (uint256);
@@ -45,6 +46,9 @@ contract VirarVault is Ownable2Step, Pausable, ReentrancyGuard {
     uint256 public globalCap = 1_000_000e18;
     uint16 public constant MAX_EXIT_FEE_BPS = 100;
     uint16 public exitFeeBps = 10; // instant redemptions only; the fee stays in the strategy's book
+    uint16 public constant MAX_OFF_HOURS_FEE_BPS = 100;
+    uint16 public offHoursFeeBps = 50; // instant actions outside US hours in Feeds24x5 mode; stays in the book
+    VirarSession.Window public instantWindow; // default UsSession
 
     uint256[] public strategyIds;
     mapping(uint256 => VirarShare) public share;
@@ -74,6 +78,8 @@ contract VirarVault is Ownable2Step, Pausable, ReentrancyGuard {
     event Harvested(address indexed token, uint256 amount);
     event CapsSet(uint256 indexed id, uint256 tvlCap, uint256 globalCap);
     event ExitFeeSet(uint16 bps);
+    event OffHoursFeeSet(uint16 bps);
+    event InstantWindowSet(VirarSession.Window window);
 
     error NotOpen(uint256 id);
     error AlreadyOpen(uint256 id);
@@ -86,6 +92,7 @@ contract VirarVault is Ownable2Step, Pausable, ReentrancyGuard {
     error Unbacked(address token);
     error NavIsZero(uint256 id);
     error FeeTooHigh();
+    error OutsideInstantWindow();
 
     modifier onlyOpen(uint256 id) {
         if (address(share[id]) == address(0)) revert NotOpen(id);
@@ -118,6 +125,9 @@ contract VirarVault is Ownable2Step, Pausable, ReentrancyGuard {
                 _addAsset(id, registry.numeraireToken(slots[i].numeraire));
             }
         }
+        // every strategy can hold WETH and cbBTC (dynamic partners, and the asset-level target format)
+        _addAsset(id, registry.weth());
+        _addAsset(id, registry.cbBtc());
         tvlCap[id] = defaultTvlCap;
         lastAccrual[id] = block.timestamp;
         strategyIds.push(id);
@@ -151,6 +161,17 @@ contract VirarVault is Ownable2Step, Pausable, ReentrancyGuard {
         emit ExitFeeSet(bps);
     }
 
+    function setOffHoursFeeBps(uint16 bps) external onlyOwner {
+        if (bps > MAX_OFF_HOURS_FEE_BPS) revert FeeTooHigh();
+        offHoursFeeBps = bps;
+        emit OffHoursFeeSet(bps);
+    }
+
+    function setInstantWindow(VirarSession.Window w) external onlyOwner {
+        instantWindow = w;
+        emit InstantWindowSet(w);
+    }
+
     function setDefaultTvlCap(uint256 cap) external onlyOwner {
         defaultTvlCap = cap;
     }
@@ -174,9 +195,18 @@ contract VirarVault is Ownable2Step, Pausable, ReentrancyGuard {
     }
 
     /// @notice USDC an instant redemption of `shares` would pay now, after the exit fee.
+    /// @notice USDC an instant redemption of `shares` would pay now, after the exit fee and any off-hours fee.
     function previewRedeem(uint256 id, uint256 shares) external view returns (uint256 assets) {
         assets = _toAssets(id, shares);
-        assets -= assets * exitFeeBps / 10_000;
+        assets -= assets * (exitFeeBps + _offHoursBps()) / 10_000;
+    }
+
+    /// @notice Whether an instant deposit or redemption is possible now, and the off-hours fee it would pay.
+    function instantStatus(uint256 id) external view returns (bool open, uint256 offHoursBps) {
+        if (!oracle.feedsLive(id)) return (false, 0);
+        bool us = VirarSession.isUsMarketOpen(block.timestamp);
+        if (instantWindow == VirarSession.Window.UsSession) return (us, 0);
+        return (true, us ? 0 : offHoursFeeBps);
     }
 
     /// @notice USD price (18 decimals) of a listed token from its Chainlink feed; USDC is $1.
@@ -238,11 +268,12 @@ contract VirarVault is Ownable2Step, Pausable, ReentrancyGuard {
         returns (uint256 shares)
     {
         if (assets == 0) revert ZeroAmount();
-        if (!oracle.feedsLive(id)) revert NotInSession(id);
+        uint256 extraBps = _instantCheck(id);
         _accrue(id);
         uint256 navBefore = nav(id);
         _checkCaps(id, navBefore, assets * 1e12);
-        shares = _toShares(id, assets * 1e12, navBefore);
+        // an off-hours fee buys fewer shares; the whole deposit is booked, so the fee stays with the holders
+        shares = _toShares(id, assets * 1e12 * (10_000 - extraBps) / 10_000, navBefore);
         usdc.safeTransferFrom(msg.sender, address(this), assets);
         usdcBook[id] += int256(assets);
         totalUsdcBook += int256(assets);
@@ -252,11 +283,11 @@ contract VirarVault is Ownable2Step, Pausable, ReentrancyGuard {
 
     function redeem(uint256 id, uint256 shares, address receiver) external nonReentrant onlyOpen(id) returns (uint256 assets) {
         if (shares == 0) revert ZeroAmount();
-        if (!oracle.feedsLive(id)) revert NotInSession(id);
+        uint256 extraBps = _instantCheck(id);
         _accrue(id);
-        // instant exits pay exitFeeBps; the fee is not paid out, so it stays with the remaining holders
+        // instant exits pay exitFeeBps (plus the off-hours fee when it applies); fees stay with the remaining holders
         assets = _toAssets(id, shares);
-        assets -= assets * exitFeeBps / 10_000;
+        assets -= assets * (exitFeeBps + extraBps) / 10_000;
         _requireUsdc(id, assets);
         share[id].burn(msg.sender, shares);
         usdcBook[id] -= int256(assets);
@@ -422,6 +453,23 @@ contract VirarVault is Ownable2Step, Pausable, ReentrancyGuard {
     }
 
     // ------------------------------------------------------------------ internal
+
+    /// @dev Instant actions need live feeds (otherwise queue only). UsSession mode: US hours only.
+    /// Feeds24x5 mode: any time the feeds are live, with the off-hours fee outside US hours.
+    function _instantCheck(uint256 id) internal view returns (uint256 extraBps) {
+        if (!oracle.feedsLive(id)) revert NotInSession(id);
+        bool us = VirarSession.isUsMarketOpen(block.timestamp);
+        if (instantWindow == VirarSession.Window.UsSession) {
+            if (!us) revert OutsideInstantWindow();
+            return 0;
+        }
+        return us ? 0 : offHoursFeeBps;
+    }
+
+    function _offHoursBps() internal view returns (uint256) {
+        if (instantWindow == VirarSession.Window.UsSession || VirarSession.isUsMarketOpen(block.timestamp)) return 0;
+        return offHoursFeeBps;
+    }
 
     function _toShares(uint256 id, uint256 usd, uint256 navBefore) internal view returns (uint256) {
         uint256 supply = share[id].totalSupply();
