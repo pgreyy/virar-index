@@ -10,17 +10,31 @@ const START = "2018-01-01";
 
 export type Series = { date: string; close: number }[];
 
-async function tiingo(ticker: string): Promise<Series> {
+/** fetch with retries (network errors, 429 and 5xx), backing off 1s, 2s, 4s, 8s. */
+async function fetchRetry(url: string, init?: RequestInit, tries = 5): Promise<Response> {
+  let last: unknown;
+  for (let i = 0; i < tries; i++) {
+    try {
+      const r = await globalThis.fetch(url, init);
+      if (r.status !== 429 && r.status < 500) return r;
+      last = new Error(`HTTP ${r.status}`);
+    } catch (e) { last = e; }
+    await new Promise((res) => setTimeout(res, 1000 * 2 ** i));
+  }
+  throw new Error(`${new URL(url).host}: ${(last as Error)?.message ?? last}`);
+}
+
+export async function tiingo(ticker: string): Promise<Series> {
   const key = process.env.TIINGO_API_KEY;
   if (!key) throw new Error("TIINGO_API_KEY missing in .env");
   const url = `https://api.tiingo.com/tiingo/daily/${ticker}/prices?startDate=${START}&resampleFreq=daily`;
-  const r = await fetch(url, { headers: { Authorization: `Token ${key}`, "Content-Type": "application/json" } });
+  const r = await fetchRetry(url, { headers: { Authorization: `Token ${key}`, "Content-Type": "application/json" } });
   if (!r.ok) throw new Error(`Tiingo ${ticker}: HTTP ${r.status}`);
   const j = (await r.json()) as { date: string; adjClose: number }[];
   return j.map((x) => ({ date: x.date.slice(0, 10), close: x.adjClose }));
 }
 
-async function coinbaseCandles(product: string): Promise<Series> {
+export async function coinbaseCandles(product: string): Promise<Series> {
   const out = new Map<string, number>();
   const dayMs = 86_400_000;
   let start = Date.parse(`${START}T00:00:00Z`);
@@ -28,7 +42,7 @@ async function coinbaseCandles(product: string): Promise<Series> {
   while (start < end) {
     const stop = Math.min(start + 299 * dayMs, end);
     const url = `https://api.exchange.coinbase.com/products/${product}/candles?granularity=86400&start=${new Date(start).toISOString()}&end=${new Date(stop).toISOString()}`;
-    const r = await fetch(url, { headers: { "User-Agent": "virar-backtest" } });
+    const r = await fetchRetry(url, { headers: { "User-Agent": "virar-backtest" } });
     if (!r.ok) throw new Error(`Coinbase ${product}: HTTP ${r.status}`);
     const rows = (await r.json()) as number[][]; // [time, low, high, open, close, volume]
     for (const [t, , , , close] of rows) out.set(new Date(t * 1000).toISOString().slice(0, 10), close);

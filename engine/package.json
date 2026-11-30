@@ -11,7 +11,10 @@
     "spike": "tsx scripts/spike.ts",
     "fetch": "tsx backtest/fetch.ts",
     "backtest": "tsx backtest/run.ts",
-    "liquidity": "tsx exec/liquidity.ts"
+    "liquidity": "tsx exec/liquidity.ts",
+    "deploy": "tsx deploy/deploy.ts",
+    "keeper:signal": "tsx keeper/signal.ts",
+    "keeper:rebalance": "tsx keeper/rebalance.ts"
   },
   "dependencies": {
     "dotenv": "^18.0.10",

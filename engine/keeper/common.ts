@@ -1,0 +1,33 @@
+// Shared keeper setup: deployment file, clients, and a send() that always appends the Builder Code suffix.
+import "../src/env.js";
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
+import { createPublicClient, createWalletClient, getAddress, http, type Address, type Hex } from "viem";
+import { privateKeyToAccount } from "viem/accounts";
+import { base } from "viem/chains";
+import { feeOverride } from "../src/fees.js";
+import { builderSuffix, withSuffix } from "../src/builderCode.js";
+
+const ROOT = resolve(new URL(".", import.meta.url).pathname, "../..");
+export const deployment = JSON.parse(readFileSync(resolve(ROOT, process.env.DEPLOYMENT_FILE || "deployments/base.json"), "utf8"));
+export const C = deployment.contracts as Record<string, Address>;
+export const rpc = process.env.RPC_URL || process.env.BASE_RPC_URL || "https://mainnet.base.org";
+export const pub = createPublicClient({ chain: base, transport: http(rpc, { retryCount: 3 }) });
+
+export function keeperWallet() {
+  const k = process.env.KEEPER_PRIVATE_KEY;
+  if (!k) throw new Error("KEEPER_PRIVATE_KEY missing");
+  const account = privateKeyToAccount(k as Hex);
+  if (getAddress(account.address) !== getAddress(deployment.keeper)) throw new Error("KEEPER_PRIVATE_KEY does not match the deployment's keeper");
+  return createWalletClient({ chain: base, transport: http(rpc), account });
+}
+
+export async function send(to: Address, data: Hex): Promise<Hex> {
+  const w = keeperWallet();
+  const hash = await w.sendTransaction({ to, data: withSuffix(data, builderSuffix()), ...(await feeOverride(pub)) } as any);
+  const r = await pub.waitForTransactionReceipt({ hash });
+  if (r.status !== "success") throw new Error(`tx reverted: ${hash}`);
+  return hash;
+}
+
+export const flag = (name: string) => process.argv.includes(name);

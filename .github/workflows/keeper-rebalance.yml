@@ -1,0 +1,31 @@
+name: keeper-rebalance
+# Every 30 minutes on weekdays from 13:00 to 21:30 UTC; the job itself exits unless the US market is open
+# (09:30 to 16:00 New York), which covers both winter and summer time.
+on:
+  schedule:
+    - cron: "*/30 13-21 * * 1-5"
+  workflow_dispatch:
+concurrency: keeper
+permissions:
+  contents: read
+jobs:
+  rebalance:
+    if: vars.KEEPER_ENABLED == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: engine
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: engine/package-lock.json
+      - run: npm ci
+      - run: npx tsx keeper/rebalance.ts
+        env:
+          BASE_RPC_URL: ${{ secrets.BASE_RPC_URL }}
+          KEEPER_PRIVATE_KEY: ${{ secrets.KEEPER_PRIVATE_KEY }}
+          BUILDER_CODE: ${{ secrets.BUILDER_CODE }}

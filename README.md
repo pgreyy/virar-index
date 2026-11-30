@@ -11,3 +11,14 @@ Virar Index (short: Virar). Strategies built from Coinbase tokenized stocks on B
 - `web/`: app (empty for now).
 
 Copy `.env.example` to `.env` and fill in `TIINGO_API_KEY`. `BASE_RPC_URL` defaults to the public Base endpoint.
+
+## Deploy and keeper
+
+- `deployments/config.base.json`: everything the deploy sets (assets, feeds, strategies, caps, routers, rebalancer limits).
+- `engine/deploy/deploy.ts`: deploys and configures all contracts on Base; every transaction carries the ERC-8021 Builder Code suffix. Ownership is two-step: the admin address is left as pending owner and accepts on each contract (`engine/deploy/accept.ts` prints the calls).
+- `engine/deploy/check.ts`: checks owners, keeper and operator roles, caps and wiring onchain.
+- `engine/deploy/dryrun.sh`: the full sequence (deploy, ownership acceptance, signal post, deposit, rebalance simulation, sweep) on a local Base fork.
+- `engine/keeper/signal.ts`: daily after the US close, posts each strategy's target weights to the signal oracle.
+- `engine/keeper/rebalance.ts`: during US hours, routes the net trades through KyberSwap (Velora as fallback) and calls the rebalancer.
+- `.github/workflows/keeper-*.yml`: the two keeper jobs on a schedule. They run only when the repository variable `KEEPER_ENABLED` is `true`, and need the secrets `KEEPER_PRIVATE_KEY`, `BASE_RPC_URL`, `TIINGO_API_KEY` and `BUILDER_CODE`.
+

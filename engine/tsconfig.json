@@ -11,5 +11,5 @@
     "rootDir": ".",
     "types": ["node"]
   },
-  "include": ["src", "scripts", "backtest"]
+  "include": ["src", "scripts", "backtest", "exec", "deploy", "keeper"]
 }

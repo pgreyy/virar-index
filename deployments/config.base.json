@@ -1,0 +1,281 @@
+{
+  "chainId": 8453,
+  "_note": "Strategy order defines onchain strategy ids (0..5). tvlCapUsd is filled from the US-hours liquidity run (batch 3 part A); deploy refuses null caps unless --allow-placeholder-caps.",
+  "tokens": {
+    "USDC": "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913",
+    "WETH": "0x4200000000000000000000000000000000000006",
+    "cbBTC": "0xcbB7C0000aB88B473b1f5aFd9ef808440eed33Bf"
+  },
+  "stocks": {
+    "NVDA": {
+      "token": "0xb20000000000000000000078ee7ce2fE4908108C",
+      "feed": "0x04689a41629776563E6822F76f2e57D148d28513",
+      "heartbeat": 86400
+    },
+    "META": {
+      "token": "0xb2000000000000000000008bC8786B856E61707C",
+      "feed": "0x6526aE6797A76123638b863AeE4dD27Ba4E4b27D",
+      "heartbeat": 86400
+    },
+    "GOOGL": {
+      "token": "0xb2000000000000000000002D0BA3164cc74f58B7",
+      "feed": "0x5bF49E0ffA937CE2FfF033c739aD7C634c4D34F2",
+      "heartbeat": 86400
+    },
+    "AMZN": {
+      "token": "0xb200000000000000000000d9192b6B456483C2E8",
+      "feed": "0x06A8E4b3aBB3B7543d8396FB2B763d22820cB295",
+      "heartbeat": 86400
+    },
+    "TSLA": {
+      "token": "0xb2000000000000000000001e800a7f5189430cD0",
+      "feed": "0xFaf869185383a24F8cb00e27BdA6b63B9905DCb4",
+      "heartbeat": 86400
+    },
+    "MSTR": {
+      "token": "0xb2000000000000000000004884b426556b92883d",
+      "feed": "0xB3cE282CD188b35DA0E38D8Bc7d58e33173D202a",
+      "heartbeat": 86400
+    },
+    "MSFT": {
+      "token": "0xB200000000000000000000Ab99cFa739E253872B",
+      "feed": "0xeB10A6c9aa7E537aEd766C08c35Dae35B321b18c",
+      "heartbeat": 86400
+    },
+    "AAPL": {
+      "token": "0xb200000000000000000000C2e324d24d7eEcd1fb",
+      "feed": "0x787f13dEa48Db0897CbCDD985de77809D837F988",
+      "heartbeat": 86400
+    }
+  },
+  "crypto": {
+    "WETH": {
+      "feed": "0x71041dddad3595F9CEd3DcCFBe3D1F4b0a16Bb70",
+      "heartbeat": 1200
+    },
+    "cbBTC": {
+      "feed": "0x64c911996D3c6aC71f9b455B1E8E7266BcbD848F",
+      "heartbeat": 1200
+    }
+  },
+  "aave": {
+    "pool": "0xA238Dd80C259a72e81d7e4664a9801593F98d1c5",
+    "aTokens": {
+      "USDC": "0x4e65fE4DbA92790696d040ac24Aa414708F5c0AB",
+      "WETH": "0xD4a0e0b9149BCee3C920d2E00b5dE09138fd8bb7",
+      "cbBTC": "0xBdb9300b7CDE636d9cD4AFF00f6F009fFBBc8EE6"
+    }
+  },
+  "routers": [
+    {
+      "name": "KyberSwap MetaAggregationRouterV2",
+      "router": "0x6131B5fae19EA4f9D964eAc0408E4408b66337b5",
+      "spender": "0x6131B5fae19EA4f9D964eAc0408E4408b66337b5"
+    },
+    {
+      "name": "Velora Augustus v6.2",
+      "router": "0x6a000f20005980200259b80c5102003040001068",
+      "spender": "0x6a000f20005980200259b80c5102003040001068"
+    }
+  ],
+  "rebalancer": {
+    "maxSlippageBps": 100,
+    "basisBandBps": 150,
+    "maxChunkUsd": 10000,
+    "dustUsd": 5,
+    "maxTargetAgeSec": 345600,
+    "keeperTipUsdc": 0
+  },
+  "vault": {
+    "globalCapUsd": 400000,
+    "exitFeeBps": 10
+  },
+  "strategies": [
+    {
+      "key": "flagship",
+      "name": "Virar Flagship",
+      "symbol": "vFLAG",
+      "engineStrategy": "flagship",
+      "variant": "V2",
+      "slots": [
+        {
+          "stock": "NVDA",
+          "numeraire": "ETH"
+        },
+        {
+          "stock": "META",
+          "numeraire": "ETH"
+        },
+        {
+          "stock": "GOOGL",
+          "numeraire": "ETH"
+        },
+        {
+          "stock": "AMZN",
+          "numeraire": "ETH"
+        },
+        {
+          "stock": "TSLA",
+          "numeraire": "ETH"
+        },
+        {
+          "stock": "MSTR",
+          "numeraire": "BTC"
+        },
+        {
+          "stock": "MSFT",
+          "numeraire": "USD"
+        },
+        {
+          "stock": "AAPL",
+          "numeraire": "USD"
+        }
+      ],
+      "maxSlotBps": 3000,
+      "ethCapBps": 4000,
+      "btcCapBps": 3000,
+      "volTargetBps": 2000,
+      "feeBps": 50,
+      "tvlCapUsd": null
+    },
+    {
+      "key": "ai-eth",
+      "name": "Virar AI vs ETH",
+      "symbol": "vAIETH",
+      "engineStrategy": "preset-a",
+      "variant": "V2",
+      "slots": [
+        {
+          "stock": "NVDA",
+          "numeraire": "ETH"
+        },
+        {
+          "stock": "MSFT",
+          "numeraire": "ETH"
+        },
+        {
+          "stock": "GOOGL",
+          "numeraire": "ETH"
+        },
+        {
+          "stock": "META",
+          "numeraire": "ETH"
+        }
+      ],
+      "maxSlotBps": 3000,
+      "ethCapBps": 4000,
+      "btcCapBps": 3000,
+      "volTargetBps": 2000,
+      "feeBps": 50,
+      "tvlCapUsd": null
+    },
+    {
+      "key": "saylor",
+      "name": "Virar Saylor Trade",
+      "symbol": "vSAYLOR",
+      "engineStrategy": "preset-b",
+      "variant": "V2",
+      "slots": [
+        {
+          "stock": "MSTR",
+          "numeraire": "BTC"
+        }
+      ],
+      "maxSlotBps": 10000,
+      "ethCapBps": 4000,
+      "btcCapBps": 3000,
+      "volTargetBps": 2000,
+      "feeBps": 50,
+      "tvlCapUsd": null
+    },
+    {
+      "key": "defensive",
+      "name": "Virar Defensive",
+      "symbol": "vDEF",
+      "engineStrategy": "preset-c",
+      "variant": "V2",
+      "slots": [
+        {
+          "stock": "AAPL",
+          "numeraire": "USD"
+        },
+        {
+          "stock": "MSFT",
+          "numeraire": "USD"
+        },
+        {
+          "stock": "GOOGL",
+          "numeraire": "USD"
+        },
+        {
+          "stock": "AMZN",
+          "numeraire": "USD"
+        },
+        {
+          "stock": "META",
+          "numeraire": "USD"
+        },
+        {
+          "stock": "NVDA",
+          "numeraire": "USD"
+        }
+      ],
+      "maxSlotBps": 3000,
+      "ethCapBps": 4000,
+      "btcCapBps": 3000,
+      "volTargetBps": 2000,
+      "feeBps": 50,
+      "tvlCapUsd": null
+    },
+    {
+      "key": "ai-eth-octane",
+      "name": "Virar AI vs ETH High Octane",
+      "symbol": "vAIETHX",
+      "engineStrategy": "preset-a",
+      "variant": "V3",
+      "slots": [
+        {
+          "stock": "NVDA",
+          "numeraire": "ETH"
+        },
+        {
+          "stock": "MSFT",
+          "numeraire": "ETH"
+        },
+        {
+          "stock": "GOOGL",
+          "numeraire": "ETH"
+        },
+        {
+          "stock": "META",
+          "numeraire": "ETH"
+        }
+      ],
+      "maxSlotBps": 3000,
+      "ethCapBps": 4000,
+      "btcCapBps": 3000,
+      "volTargetBps": 4000,
+      "feeBps": 50,
+      "tvlCapUsd": null
+    },
+    {
+      "key": "saylor-octane",
+      "name": "Virar Saylor Trade High Octane",
+      "symbol": "vSAYLORX",
+      "engineStrategy": "preset-b",
+      "variant": "V3",
+      "slots": [
+        {
+          "stock": "MSTR",
+          "numeraire": "BTC"
+        }
+      ],
+      "maxSlotBps": 10000,
+      "ethCapBps": 4000,
+      "btcCapBps": 3000,
+      "volTargetBps": 4000,
+      "feeBps": 50,
+      "tvlCapUsd": null
+    }
+  ]
+}

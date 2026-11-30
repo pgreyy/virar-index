@@ -20,3 +20,6 @@ contracts/broadcast/
 .DS_Store
 .vscode/
 .claude/
+
+# keeper run output
+engine/keeper/out/

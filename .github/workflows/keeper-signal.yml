@@ -1,0 +1,39 @@
+name: keeper-signal
+# Daily after the US close: compute targets for every deployed strategy and post them to VirarSignalOracle.
+# 23:30 UTC is 18:30 New York in winter and 19:30 in summer: after Tiingo's end-of-day update and before the
+# 24/5 feed window closes on Friday (20:00 New York).
+on:
+  schedule:
+    - cron: "30 23 * * 1-5"
+  workflow_dispatch:
+concurrency: keeper
+permissions:
+  contents: read
+jobs:
+  signal:
+    if: vars.KEEPER_ENABLED == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: engine
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: engine/package-lock.json
+      - run: npm ci
+      - run: npx tsx keeper/signal.ts
+        env:
+          BASE_RPC_URL: ${{ secrets.BASE_RPC_URL }}
+          KEEPER_PRIVATE_KEY: ${{ secrets.KEEPER_PRIVATE_KEY }}
+          TIINGO_API_KEY: ${{ secrets.TIINGO_API_KEY }}
+          BUILDER_CODE: ${{ secrets.BUILDER_CODE }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: signals
+          path: engine/keeper/out/
+          if-no-files-found: ignore

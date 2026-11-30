@@ -1,0 +1,26 @@
+// Prints the six acceptOwnership() calls ADMIN_ADDRESS has to make (to= and data=), for a wallet or Safe.
+// In a fork dry run, --impersonate sends them through anvil without any key.
+//   npx tsx deploy/accept.ts ../deployments/base.json [--impersonate]
+import "../src/env.js";
+import { readFileSync } from "node:fs";
+import { createPublicClient, encodeFunctionData, http, type Address, type Hex } from "viem";
+import { base } from "viem/chains";
+import { builderSuffix, withSuffix } from "../src/builderCode.js";
+import { artifact } from "./deploy.js";
+
+const d = JSON.parse(readFileSync(process.argv[2], "utf8"));
+const impersonate = process.argv.includes("--impersonate");
+const rpc = process.env.RPC_URL || process.env.BASE_RPC_URL!;
+const pub = createPublicClient({ chain: base, transport: http(rpc) });
+
+async function main() {
+  if (impersonate) await pub.request({ method: "anvil_impersonateAccount" as any, params: [d.admin] as any });
+  for (const [name, addr] of Object.entries<Address>(d.contracts)) {
+    const data = withSuffix(encodeFunctionData({ abi: artifact(name).abi, functionName: "acceptOwnership", args: [] } as any), builderSuffix());
+    if (!impersonate) { console.log(`${name}: to=${addr} data=${data}`); continue; }
+    const hash = (await pub.request({ method: "eth_sendTransaction" as any, params: [{ from: d.admin, to: addr, data }] as any })) as Hex;
+    const r = await pub.waitForTransactionReceipt({ hash });
+    console.log(`${name}.acceptOwnership ${r.status} ${hash}`);
+  }
+}
+main().catch((e) => { console.error(e.shortMessage ?? e.message); process.exit(1); });

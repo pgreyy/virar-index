@@ -23,6 +23,8 @@ export interface SimResult {
   tradedOneSided: number; // sum of one-sided traded notional / NAV
   costPaid: number; // sum of cost / NAV
   reweights: number;
+  lastLegs: number[]; // allocation right after the last trade: [stock_0, numeraire_0, ..., usdcBuffer], fractions of NAV
+  lastTradeDate: string;
   tradedDaily: number[]; // one-sided traded notional / NAV, per day
   costDaily: number[]; // cost / NAV, per day
   final: { slot: string; score: number; share: number; weight: number }[];
@@ -133,6 +135,7 @@ export function simulate(spec: StrategySpec, m: Market, P: Params, costFn: CostF
 
   const nav: number[] = [], dates: string[] = [], flips: Flip[] = [];
   const tradedDaily: number[] = [], costDaily: number[] = [];
+  let lastLegs: number[] = [], lastTradeDate = "", curDate = "";
   let dayTraded = 0, dayCost = 0;
   let blocked = 0, blockedReweight = 0, traded = 0, costPaid = 0, reweights = 0;
   const total = () => stk.reduce((a, v) => a + v, 0) + num.reduce((a, v) => a + v, 0) + buf;
@@ -156,6 +159,7 @@ export function simulate(spec: StrategySpec, m: Market, P: Params, costFn: CostF
       if (charge) cost += legCost(a, f);
     }
     stk = nStk; num = nNum; buf = nBuf;
+    { const V2 = total(); lastLegs = [...spec.slots.flatMap((_, i) => [stk[i] / V2, num[i] / V2]), buf / V2]; lastTradeDate = curDate; }
     if (charge) {
       const keep = 1 - cost;
       stk = stk.map((v) => v * keep); num = num.map((v) => v * keep); buf *= keep;
@@ -196,6 +200,7 @@ export function simulate(spec: StrategySpec, m: Market, P: Params, costFn: CostF
   };
 
   for (let t = start; t < T; t++) {
+    curDate = m.dates[t];
     // 1. mark to market from t-1 to t
     if (t > start) {
       const days = (Date.parse(m.dates[t]) - Date.parse(m.dates[t - 1])) / 86_400_000;
@@ -279,7 +284,7 @@ export function simulate(spec: StrategySpec, m: Market, P: Params, costFn: CostF
 
   const V = total();
   return {
-    dates, nav, flips, blocked, blockedReweight, tradedOneSided: traded / 2, costPaid, reweights, tradedDaily, costDaily,
+    dates, nav, flips, blocked, blockedReweight, tradedOneSided: traded / 2, costPaid, reweights, tradedDaily, costDaily, lastLegs, lastTradeDate,
     final: spec.slots.map((s, i) => ({ slot: slotName(s), score: active[i], share: shares[i], weight: (stk[i] + num[i]) / V })),
     bufferFinal: buf / V,
   };

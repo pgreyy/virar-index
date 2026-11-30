@@ -1,0 +1,107 @@
+// Rebalance job (every 30 minutes in US hours). Reads the net trade per asset across all strategies from
+// VirarRebalancer.preview, builds aggregator routes (KyberSwap, Velora as fallback) with the rebalancer as sender
+// and recipient, simulates execute(), then sends it with the Builder Code suffix.
+//   npx tsx keeper/rebalance.ts [--dry-run]
+import { encodeFunctionData, formatUnits, type Address, type Hex } from "viem";
+import { isUsMarketOpen } from "../src/session.js";
+import { TOKENS } from "../src/addresses.js";
+import { oracleAbi, rebalancerAbi, registryAbi, vaultAbi } from "../src/virarAbi.js";
+import { C, deployment, flag, keeperWallet, pub, send } from "./common.js";
+
+const USDC = TOKENS.USDC as Address;
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+type Route = { router: Address; amountOut: bigint; data: Hex; source: string };
+
+async function kyber(tokenIn: Address, tokenOut: Address, amountIn: bigint, who: Address): Promise<Route | null> {
+  const api = "https://aggregator-api.kyberswap.com/base/api/v1";
+  const headers = { "x-client-id": "virar", "content-type": "application/json" };
+  const q: any = await (await fetch(`${api}/routes?tokenIn=${tokenIn}&tokenOut=${tokenOut}&amountIn=${amountIn}`, { headers })).json().catch(() => null);
+  if (!q?.data?.routeSummary) return null;
+  const b: any = await (await fetch(`${api}/route/build`, {
+    method: "POST", headers,
+    body: JSON.stringify({ routeSummary: q.data.routeSummary, sender: who, recipient: who, slippageTolerance: 50 }),
+  })).json().catch(() => null);
+  if (!b?.data?.data) return null;
+  return { router: b.data.routerAddress, amountOut: BigInt(b.data.amountOut), data: b.data.data, source: "kyberswap" };
+}
+
+async function velora(tokenIn: Address, decIn: number, tokenOut: Address, decOut: number, amountIn: bigint, who: Address): Promise<Route | null> {
+  const p: any = await (await fetch(`https://api.paraswap.io/prices?srcToken=${tokenIn}&destToken=${tokenOut}&amount=${amountIn}&srcDecimals=${decIn}&destDecimals=${decOut}&side=SELL&network=8453&version=6.2`)).json().catch(() => null);
+  if (!p?.priceRoute) return null;
+  const t: any = await (await fetch("https://api.paraswap.io/transactions/8453?ignoreChecks=true&ignoreGasEstimate=true", {
+    method: "POST", headers: { "content-type": "application/json" },
+    body: JSON.stringify({ srcToken: tokenIn, srcDecimals: decIn, destToken: tokenOut, destDecimals: decOut, srcAmount: amountIn.toString(),
+      priceRoute: p.priceRoute, slippage: 50, userAddress: who, receiver: who, partner: "virar" }),
+  })).json().catch(() => null);
+  if (!t?.data) return null;
+  return { router: t.to, amountOut: BigInt(p.priceRoute.destAmount), data: t.data, source: "velora" };
+}
+
+async function route(tokenIn: Address, decIn: number, tokenOut: Address, decOut: number, amountIn: bigint): Promise<Route> {
+  const who = C.VirarRebalancer;
+  const r = (await kyber(tokenIn, tokenOut, amountIn, who)) ?? (await sleep(300), await velora(tokenIn, decIn, tokenOut, decOut, amountIn, who));
+  if (!r) throw new Error(`no route ${tokenIn} -> ${tokenOut} ${amountIn}`);
+  const spender = await pub.readContract({ address: C.VirarRebalancer, abi: rebalancerAbi, functionName: "spenderOf", args: [r.router] });
+  if (/^0x0+$/.test(spender)) throw new Error(`router ${r.router} from ${r.source} is not whitelisted`);
+  return r;
+}
+
+async function main() {
+  if (!isUsMarketOpen() && !flag("--dry-run")) { console.log("US market closed; nothing to do"); return; }
+  const ids: bigint[] = [];
+  for (const s of deployment.strategies) {
+    const [w] = (await pub.readContract({ address: C.VirarSignalOracle, abi: oracleAbi, functionName: "targets", args: [BigInt(s.id)] })) as any;
+    const live = await pub.readContract({ address: C.VirarSignalOracle, abi: oracleAbi, functionName: "feedsLive", args: [BigInt(s.id)] });
+    if (w.length && live) ids.push(BigInt(s.id));
+  }
+  if (!ids.length) { console.log("no strategy with targets and live feeds"); return; }
+  const p: any = await pub.readContract({ address: C.VirarRebalancer, abi: rebalancerAbi, functionName: "params" });
+  const [tokens, net] = await pub.readContract({ address: C.VirarRebalancer, abi: rebalancerAbi, functionName: "preview", args: [ids] });
+  const chunkUsd = Number(formatUnits(p.maxChunkUsd, 18)) * 0.95;
+  const minTradeUsd = Number(formatUnits(p.dustUsd, 18)) * 2;
+
+  const sells: any[] = [], buys: any[] = [];
+  for (let j = 0; j < tokens.length; j++) {
+    if (net[j] === 0n) continue;
+    const tok = tokens[j] as Address;
+    const price = Number(formatUnits(await pub.readContract({ address: C.VirarVault, abi: vaultAbi, functionName: "priceOf", args: [tok] }), 18));
+    const dec = (await pub.readContract({ address: C.VirarStrategyRegistry, abi: registryAbi, functionName: "asset", args: [tok] })).decimals;
+    const units = net[j] < 0n ? -net[j] : net[j];
+    const usd = Number(formatUnits(units, dec)) * price;
+    if (usd < minTradeUsd) continue;
+    const pieces = Math.ceil(usd / chunkUsd);
+    for (let k = 0; k < pieces; k++) {
+      const part = k < pieces - 1 ? units / BigInt(pieces) : units - (units / BigInt(pieces)) * BigInt(pieces - 1);
+      (net[j] < 0n ? sells : buys).push({ tok, dec, price, part });
+    }
+  }
+  if (!sells.length && !buys.length) { console.log("books already at target (within dust)"); return; }
+
+  const swaps: any[] = [];
+  for (const s of sells) {
+    const r = await route(s.tok, s.dec, USDC, 6, s.part);
+    swaps.push({ router: r.router, tokenIn: s.tok, tokenOut: USDC, amountIn: s.part, quotedOut: r.amountOut, data: r.data });
+    console.log(`sell ${formatUnits(s.part, s.dec)} ${s.tok} via ${r.source} -> ${formatUnits(r.amountOut, 6)} USDC`);
+  }
+  for (const b of buys) {
+    // exact-in routes: probe, then size USDC so the expected output covers the net
+    const usdc = BigInt(Math.ceil(Number(formatUnits(b.part, b.dec)) * b.price * 1e6));
+    const probe = await route(USDC, 6, b.tok, b.dec, usdc);
+    const amountIn = (usdc * b.part) / probe.amountOut + 1n;
+    const r = await route(USDC, 6, b.tok, b.dec, amountIn);
+    swaps.push({ router: r.router, tokenIn: USDC, tokenOut: b.tok, amountIn, quotedOut: r.amountOut, data: r.data });
+    console.log(`buy ${formatUnits(b.part, b.dec)} ${b.tok} via ${r.source} for ${formatUnits(amountIn, 6)} USDC`);
+  }
+
+  const w = keeperWallet();
+  await pub.simulateContract({ address: C.VirarRebalancer, abi: rebalancerAbi, functionName: "execute", args: [ids, swaps], account: w.account });
+  if (flag("--dry-run")) { console.log("simulation ok (dry run, not sent)"); return; }
+  const hash = await send(C.VirarRebalancer, encodeFunctionData({ abi: rebalancerAbi, functionName: "execute", args: [ids, swaps] }));
+  console.log(`executed ${swaps.length} swaps for strategies ${ids.join(",")}: ${hash}`);
+}
+
+main().catch((e) => {
+  const named = e.walk?.((x: any) => x?.data?.errorName)?.data;
+  console.error(named ? `reverted: ${named.errorName}(${(named.args ?? []).join(", ")})` : (e.shortMessage ?? e.message));
+  process.exit(1);
+});
