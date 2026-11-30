@@ -7,9 +7,8 @@ import {SafeERC20} from "@openzeppelin/contracts/token/ERC20/utils/SafeERC20.sol
 import {IAavePool} from "./interfaces/IAavePool.sol";
 import {VirarVault} from "./VirarVault.sol";
 
-/// @notice Parks idle vault USDC, WETH and cbBTC in Aave V3 on Base and keeps at least `liquidBps` of each token
+/// @notice Parks idle vault USDC, WETH and cbBTC in Aave V3 on Base (the only venue) and keeps at least `liquidBps` of each token
 /// idle in the vault for withdrawals. Interest shows up as backing above the books; `VirarVault.harvest` shares it.
-/// A Morpho USDC vault is a possible second venue and is not wired in this version.
 contract VirarYieldAdapter is Ownable2Step {
     using SafeERC20 for IERC20;
 

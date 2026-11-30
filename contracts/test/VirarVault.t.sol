@@ -35,9 +35,10 @@ contract VirarVaultTest is BaseTest {
         uint256 navPs = vault.navPerShare(0);
         vm.prank(alice);
         uint256 out = vault.redeem(0, 1000e18, alice);
-        assertApproxEqAbs(out, 1000e18 * navPs / 1e18 / 1e12, 1);
+        uint256 gross = 1000e18 * navPs / 1e18 / 1e12;
+        assertApproxEqAbs(out, gross - gross * 10 / 10_000, 2); // 10 bps instant exit fee
         assertEq(usdc.balanceOf(alice), out);
-        assertApproxEqRel(vault.navPerShare(0), navPs, 1e12); // redeeming at NAV leaves NAV per share unchanged
+        assertGe(vault.navPerShare(0), navPs); // the fee stays with the remaining holders
     }
 
     function test_fee_streamsHalfPercentPerYear() public {

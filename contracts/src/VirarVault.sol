@@ -43,6 +43,8 @@ contract VirarVault is Ownable2Step, Pausable, ReentrancyGuard {
 
     uint256 public defaultTvlCap = 100_000e18; // USD, 18 decimals
     uint256 public globalCap = 1_000_000e18;
+    uint16 public constant MAX_EXIT_FEE_BPS = 100;
+    uint16 public exitFeeBps = 10; // instant redemptions only; the fee stays in the strategy's book
 
     uint256[] public strategyIds;
     mapping(uint256 => VirarShare) public share;
@@ -71,6 +73,7 @@ contract VirarVault is Ownable2Step, Pausable, ReentrancyGuard {
     event BooksSet(uint256 indexed id);
     event Harvested(address indexed token, uint256 amount);
     event CapsSet(uint256 indexed id, uint256 tvlCap, uint256 globalCap);
+    event ExitFeeSet(uint16 bps);
 
     error NotOpen(uint256 id);
     error AlreadyOpen(uint256 id);
@@ -82,6 +85,7 @@ contract VirarVault is Ownable2Step, Pausable, ReentrancyGuard {
     error NotAdapter();
     error Unbacked(address token);
     error NavIsZero(uint256 id);
+    error FeeTooHigh();
 
     modifier onlyOpen(uint256 id) {
         if (address(share[id]) == address(0)) revert NotOpen(id);
@@ -141,6 +145,12 @@ contract VirarVault is Ownable2Step, Pausable, ReentrancyGuard {
         emit CapsSet(id, tvlCap_, globalCap_);
     }
 
+    function setExitFeeBps(uint16 bps) external onlyOwner {
+        if (bps > MAX_EXIT_FEE_BPS) revert FeeTooHigh();
+        exitFeeBps = bps;
+        emit ExitFeeSet(bps);
+    }
+
     function setDefaultTvlCap(uint256 cap) external onlyOwner {
         defaultTvlCap = cap;
     }
@@ -161,6 +171,12 @@ contract VirarVault is Ownable2Step, Pausable, ReentrancyGuard {
 
     function strategyCount() external view returns (uint256) {
         return strategyIds.length;
+    }
+
+    /// @notice USDC an instant redemption of `shares` would pay now, after the exit fee.
+    function previewRedeem(uint256 id, uint256 shares) external view returns (uint256 assets) {
+        assets = _toAssets(id, shares);
+        assets -= assets * exitFeeBps / 10_000;
     }
 
     /// @notice USD price (18 decimals) of a listed token from its Chainlink feed; USDC is $1.
@@ -238,7 +254,9 @@ contract VirarVault is Ownable2Step, Pausable, ReentrancyGuard {
         if (shares == 0) revert ZeroAmount();
         if (!oracle.feedsLive(id)) revert NotInSession(id);
         _accrue(id);
+        // instant exits pay exitFeeBps; the fee is not paid out, so it stays with the remaining holders
         assets = _toAssets(id, shares);
+        assets -= assets * exitFeeBps / 10_000;
         _requireUsdc(id, assets);
         share[id].burn(msg.sender, shares);
         usdcBook[id] -= int256(assets);
