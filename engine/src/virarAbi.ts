@@ -42,6 +42,10 @@ export const vaultAbi = parseAbi([
   "function availableUsdc() view returns (uint256)",
   "function usdcBook(uint256 id) view returns (int256)",
   "function harvest(address token)",
+  "struct Request { uint8 kind; address receiver; uint128 amount; uint64 time; }",
+  "function queueLength(uint256 id) view returns (uint256)",
+  "function queueHead(uint256 id) view returns (uint256)",
+  "function request(uint256 id, uint256 index) view returns (Request)",
   "event Harvested(address indexed token, uint256 amount)",
 ]);
 

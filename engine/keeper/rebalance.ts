@@ -1,7 +1,8 @@
 // Rebalance job (every 30 minutes in US hours). Reads the net trade per asset across all strategies from
 // VirarRebalancer.preview, builds aggregator routes (KyberSwap, Velora as fallback) with the rebalancer as sender
 // and recipient, simulates execute(), then sends it with the Builder Code suffix. If the buys need more idle USDC than
-// the vault holds, the shortfall is first unparked from Aave. After each run, the yield step (keeper/yield.ts) parks
+// the vault holds, the shortfall is first unparked from Aave. Every run starts by unparking enough USDC to cover all
+// queued redemptions plus the liquid buffer. After each run, the yield step (keeper/yield.ts) parks
 // idle USDC above the liquid buffer and harvests interest once a day.
 //   npx tsx keeper/rebalance.ts [--dry-run]
 import { encodeFunctionData, formatUnits, type Address, type Hex } from "viem";
@@ -9,7 +10,7 @@ import { isUsMarketOpen } from "../src/session.js";
 import { TOKENS } from "../src/addresses.js";
 import { oracleAbi, rebalancerAbi, registryAbi, vaultAbi } from "../src/virarAbi.js";
 import { C, deployment, flag, keeperWallet, pub, send } from "./common.js";
-import { ensureIdleUsdc, yieldStep } from "./yield.js";
+import { ensureIdleUsdc, pendingRedemptions, reserveForRedemptions, yieldStep } from "./yield.js";
 
 const USDC = TOKENS.USDC as Address;
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
@@ -65,6 +66,7 @@ async function route(tokenIn: Address, decIn: number, tokenOut: Address, decOut:
 }
 
 async function main() {
+  await reserveForRedemptions(flag("--dry-run"));
   const window = await pub.readContract({ address: C.VirarRebalancer, abi: rebalancerAbi, functionName: "tradingWindow" });
   if (window === 0 && !isUsMarketOpen() && !flag("--dry-run")) { console.log("trading window is US session and the US market is closed; nothing to do"); return; }
   await rebalance();
@@ -117,8 +119,10 @@ async function rebalance() {
     console.log(`buy ${formatUnits(b.part, b.dec)} ${b.tok} via ${r.source} for ${formatUnits(amountIn, 6)} USDC`);
   }
 
-  // swaps run in order (sells first), but count none of the sale proceeds: unpark enough for all buys
-  await ensureIdleUsdc(swaps.filter((s) => s.tokenIn === USDC).reduce((a, s) => a + s.amountIn, 0n), flag("--dry-run"));
+  // swaps run in order (sells first), but count none of the sale proceeds: unpark enough for all buys on top of the
+  // USDC kept for queued redemptions
+  const queued = (await pendingRedemptions()).reduce((a, p) => a + p.usdc, 0n);
+  await ensureIdleUsdc(queued + swaps.filter((s) => s.tokenIn === USDC).reduce((a, s) => a + s.amountIn, 0n), flag("--dry-run"));
 
   const w = keeperWallet();
   console.log(`simulating execute with ${swaps.length} swaps...`);
