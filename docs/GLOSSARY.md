@@ -48,7 +48,7 @@ Every term used in Virar's design, code and docs, with a one-line meaning. Group
 |---|---|
 | **Hysteresis / confirmation** | A new score or partner must hold for a set number of days (10 for Steady, 5 for High Octane) before acting. |
 | **Cooldown** | Minimum wait between changes to the same slot (5 days). |
-| **Cost gate** | Skip a trade whose expected cost exceeds its benefit. |
+| **Cost gate** | Skip a trade when its expected cost is above 0.4% of the slot change. |
 | **Min trade** | Ignore trades smaller than $2. |
 | **Drift band** | Re-weight early only if a weight drifts more than 10 points from target. |
 | **Re-weight** | Resetting slot sizes to target (monthly by default). |
@@ -77,7 +77,7 @@ Every term used in Virar's design, code and docs, with a one-line meaning. Group
 | **NAV per share** | NAV ÷ shares outstanding for one index. |
 | **Chainlink feed** | Onchain price source for stocks, ETH and BTC. |
 | **Total-return feed** | The stock feed already includes splits and dividends through the multiplier; never apply it twice. |
-| **uiMultiplier** | The Coinbase stock token's adjustment factor for corporate actions. |
+| **multiplier** | The Coinbase stock token field that adjusts for splits and dividends (shown in UIs as the UI multiplier). |
 | **24/5** | Stock feeds update around the clock on weekdays and freeze on weekends. |
 | **In-session round** | A price update during market hours; only these count for signals. |
 | **Heartbeat / deviation** | A feed updates every 24 hours, or sooner on a 0.5% move. |
