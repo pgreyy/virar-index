@@ -2,7 +2,7 @@
 
 Virar Index (short: Virar). Strategies built from Coinbase tokenized stocks on Base: each slot holds a stock while it beats its crypto pair (ETH, cbBTC or USDC) and flips toward the crypto asset when it does not.
 
-[Glossary](docs/GLOSSARY.md)
+[Glossary](docs/GLOSSARY.md) · [Technical paper](docs/TECHNICAL_PAPER.md)
 
 - `contracts/`: Foundry project, see `contracts/README.md`. `forge build && forge test`
 - `engine/`: TypeScript (Node 20+, viem).
