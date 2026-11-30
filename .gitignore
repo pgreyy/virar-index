@@ -1,0 +1,22 @@
+# private working docs, secrets, data
+_private/
+.env
+.env.*
+!.env.example
+*.md.local
+NOTES.md
+
+# node
+node_modules/
+dist/
+*.log
+
+# foundry
+contracts/out/
+contracts/cache/
+contracts/broadcast/
+
+# misc
+.DS_Store
+.vscode/
+.claude/

@@ -1,0 +1,24 @@
+{
+  "name": "flipindex-engine",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "build": "tsc -p .",
+    "spike": "tsx scripts/spike.ts",
+    "fetch": "tsx backtest/fetch.ts",
+    "backtest": "tsx backtest/run.ts"
+  },
+  "dependencies": {
+    "dotenv": "^18.0.10",
+    "viem": "^2.58.8"
+  },
+  "devDependencies": {
+    "@types/node": "^20.19.43",
+    "tsx": "^4.23.15",
+    "typescript": "^7.0.2"
+  }
+}
