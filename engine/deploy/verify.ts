@@ -14,7 +14,10 @@ const CONTRACTS = resolve(new URL(".", import.meta.url).pathname, "../../contrac
 
 const cfg = JSON.parse(readFileSync(resolve(CONTRACTS, "../deployments/config.base.json"), "utf8"));
 const T = cfg.tokens;
-if (!process.env.ETHERSCAN_API_KEY) throw new Error("ETHERSCAN_API_KEY missing");
+// --verifier sourcify (default; free, shown by Blockscout) or etherscan (Basescan; the Etherscan API needs a paid plan
+// for Base since 2025). Sourcify results are confirmed through the Sourcify API, not forge's output.
+const verifier = process.argv.includes("--verifier") ? process.argv[process.argv.indexOf("--verifier") + 1] : "sourcify";
+if (verifier === "etherscan" && !process.env.ETHERSCAN_API_KEY) throw new Error("ETHERSCAN_API_KEY missing");
 
 const a = (x: string) => ({ type: "address", value: x });
 const C = d.contracts;
@@ -30,11 +33,22 @@ const jobs: { name: string; addr: string; args: { type: string; value: unknown }
 ];
 
 function verify(name: string, addr: string, argsHex: Hex) {
-  return execFileSync("forge", ["verify-contract", "--chain", "base", "--watch", "--constructor-args", argsHex, addr, `src/${name}.sol:${name}`],
+  const v = ["--verifier", verifier];
+  return execFileSync("forge", ["verify-contract", "--chain", "base", ...v, "--watch", "--constructor-args", argsHex, addr, `src/${name}.sol:${name}`],
     { cwd: CONTRACTS, env: process.env, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] });
 }
 
+async function sourcifyMatch(addr: string): Promise<string | null> {
+  for (let i = 0; i < 10; i++) {
+    const j: any = await (await fetch(`https://sourcify.dev/server/v2/contract/8453/${addr}`)).json().catch(() => null);
+    if (j?.match) return j.match;
+    await new Promise((r) => setTimeout(r, 3000));
+  }
+  return null;
+}
+
 let failed = 0;
+let lastError = "";
 for (const j of jobs) {
   const args = encodeAbiParameters(j.args.map((x) => ({ type: x.type })), j.args.map((x) => x.value)) as Hex;
   // shares are created by the vault (no suffix); top-level creations carry the suffix
@@ -48,9 +62,12 @@ for (const j of jobs) {
     } catch (e: any) {
       const msg = `${e.stdout ?? ""}${e.stderr ?? ""}`;
       if (/already verified/i.test(msg)) { ok = true; break; }
+      lastError = msg.split("\n").filter((l: string) => /error|fail|not supported|plan/i.test(l)).slice(0, 2).join(" ").slice(0, 200);
     }
   }
-  console.log(`${ok ? "verified" : "FAILED  "} ${j.name} ${j.addr} https://basescan.org/address/${j.addr}#code`);
-  if (!ok) failed++;
+  const link = verifier === "sourcify" ? `https://base.blockscout.com/address/${j.addr}?tab=contract` : `https://basescan.org/address/${j.addr}#code`;
+  if (verifier === "sourcify") ok = !!(await sourcifyMatch(j.addr));
+  console.log(`${ok ? "verified" : "FAILED  "} ${j.name} ${j.addr} ${link}`);
+  if (!ok) { failed++; if (lastError) console.log(`         ${lastError}`); }
 }
 process.exit(failed ? 1 : 0);

@@ -18,7 +18,8 @@ async function main() {
   for (const [name, addr] of Object.entries<Address>(d.contracts)) {
     const data = withSuffix(encodeFunctionData({ abi: artifact(name).abi, functionName: "acceptOwnership", args: [] } as any), builderSuffix());
     if (!impersonate) {
-      console.log(`${name}: https://basescan.org/address/${addr}#writeContract -> Connect to Web3 with ADMIN, open "acceptOwnership", click Write`);
+      console.log(`${name}: https://base.blockscout.com/address/${addr}?tab=write_contract -> connect the ADMIN wallet, open "acceptOwnership", click Write`);
+      console.log(`    (Basescan, once verified there: https://basescan.org/address/${addr}#writeContract)`);
       console.log(`    (or send to=${addr} data=${data} to include the Builder Code)`);
       continue;
     }

@@ -93,6 +93,19 @@ function capWeights(w: number[], lo: number, hi: number): number[] {
   return out;
 }
 
+/**
+ * Partner preference order for one slot: higher score vs USD first (USDC scores 0). Ties (in practice WETH vs cbBTC)
+ * keep the slot's current partner; otherwise the higher 3-month return wins.
+ */
+export function rankPartners(scores: Record<Numeraire, number>, current: Numeraire | null, ret3m: Record<Numeraire, number>): Numeraire[] {
+  return (["USD", "ETH", "BTC"] as Numeraire[]).slice().sort((a, b) => {
+    if (scores[b] !== scores[a]) return scores[b] - scores[a];
+    if (a === current) return -1;
+    if (b === current) return 1;
+    return ret3m[b] - ret3m[a];
+  });
+}
+
 export function simulate(spec: StrategySpec, m: Market, P: Params, costFn: CostFn): SimResult {
   const T = m.dates.length;
   const n = spec.slots.length;
@@ -116,8 +129,11 @@ export function simulate(spec: StrategySpec, m: Market, P: Params, costFn: CostF
     for (const h of P.horizons) sc += Math.log(m.px[p][t]) - Math.log(m.px[p][t - h]) >= 0 ? 1 : -1;
     return sc;
   };
-  const ranking = (t: number): Numeraire[] =>
-    (["USD", "ETH", "BTC"] as Numeraire[]).map((p) => ({ p, sc: partnerScore(p, t) })).sort((a, b) => b.sc - a.sc).map((x) => x.p);
+  const ranking = (t: number, current: Numeraire | null): Numeraire[] => {
+    const scores = { USD: 0, ETH: partnerScore("ETH", t), BTC: partnerScore("BTC", t) } as Record<Numeraire, number>;
+    const ret3m = { USD: 0, ETH: m.px.ETH[t] / m.px.ETH[t - 63] - 1, BTC: m.px.BTC[t] / m.px.BTC[t - 63] - 1 } as Record<Numeraire, number>;
+    return rankPartners(scores, current, ret3m);
+  };
   const partnerPending: (Numeraire | null)[] = new Array(n).fill(null);
   const partnerCount = new Array(n).fill(0);
   let partnerSwitches = 0;
@@ -236,11 +252,10 @@ export function simulate(spec: StrategySpec, m: Market, P: Params, costFn: CostF
    * A switched slot takes the new pair's score at once. On the first day partners are set without waiting.
    */
   const choosePartners = (t: number) => {
-    const rank = ranking(t);
     const nPartner = [...partner];
     const first = t === start;
     for (let i = 0; i < n; i++) {
-      const best = rank[0];
+      const best = ranking(t, first ? null : partner[i])[0];
       if (first) { nPartner[i] = best; continue; }
       if (best !== partner[i] && partnerScore(best, t) - partnerScore(partner[i], t) >= 1) {
         if (partnerPending[i] === best) partnerCount[i]++;
@@ -262,7 +277,7 @@ export function simulate(spec: StrategySpec, m: Market, P: Params, costFn: CostF
         if (exp <= cap || !ids.length) continue;
         full.add(coin);
         const weakest = ids.sort((a, b) => pairScore(a, coin, t) - pairScore(b, coin, t))[0];
-        nPartner[weakest] = rank.find((p) => p !== coin && !full.has(p)) ?? "USD";
+        nPartner[weakest] = ranking(t, partner[weakest]).find((p) => p !== coin && !full.has(p)) ?? "USD";
         changed = true;
       }
       if (!changed) break;

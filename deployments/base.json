@@ -1,0 +1,366 @@
+{
+  "chainId": 8453,
+  "deployedAt": "2026-11-30T15:04:15.515Z",
+  "startBlock": "64302774",
+  "deployer": "0x1f16a823a9186b2FC5a6A0C009Bc2d965bAA29B6",
+  "admin": "0x2AA5Abf7D1Bc6F440f8DeD377133a9f469498084",
+  "keeper": "0x0F83aada87c280A601d39350C49F4466C06A0766",
+  "builderCodeSuffix": "0x62635f76737770346465730b0080218021802180218021802180218021",
+  "contracts": {
+    "VirarStrategyRegistry": "0x278d1E6f4bbDd47F60EB05f3ed5C5F20b9Be439B",
+    "VirarSignalOracle": "0x547bB8dB77956C6Ff93Ce575b243a4a82A9aF105",
+    "VirarFeeModule": "0x01d5f6DE4f3bc81ea3307316b85e153d82890a34",
+    "VirarVault": "0x7573D193B34189F002fa85D41e0Fdf6e191e7764",
+    "VirarRebalancer": "0x00cf7B2965D6f47eC1c3F22A4510fa1cc0707cA0",
+    "VirarYieldAdapter": "0x2B763d630A141c83CE9E00dd4C3567e89f03F67c"
+  },
+  "strategies": [
+    {
+      "id": 0,
+      "key": "flagship",
+      "name": "Virar Flagship",
+      "variant": "V2",
+      "engineStrategy": "flagship",
+      "share": "0x10298e7D86e89E9D1ad4Fd889cbbA9814c33B479",
+      "tvlCapUsd": 10000
+    },
+    {
+      "id": 1,
+      "key": "ai-eth",
+      "name": "Virar AI vs ETH",
+      "variant": "V2",
+      "engineStrategy": "preset-a",
+      "share": "0x18646a41130f100673120e5242AD9e92932Ed043",
+      "tvlCapUsd": 15000
+    },
+    {
+      "id": 2,
+      "key": "saylor",
+      "name": "Virar Saylor Trade",
+      "variant": "V2",
+      "engineStrategy": "preset-b",
+      "share": "0x63d01632C2c8FE772ad62708DBD52F97095e5733",
+      "tvlCapUsd": 10000
+    },
+    {
+      "id": 3,
+      "key": "defensive",
+      "name": "Virar Defensive",
+      "variant": "V2",
+      "engineStrategy": "preset-c",
+      "share": "0x66c36115a6113c047D190162EC8194c4ae392860",
+      "tvlCapUsd": 15000
+    },
+    {
+      "id": 4,
+      "key": "ai-eth-octane",
+      "name": "Virar AI vs ETH High Octane",
+      "variant": "V3",
+      "engineStrategy": "preset-a",
+      "share": "0x5E858080cDE2d943501cBd7c2c1F71B048E850D7",
+      "tvlCapUsd": 15000
+    },
+    {
+      "id": 5,
+      "key": "saylor-octane",
+      "name": "Virar Saylor Trade High Octane",
+      "variant": "V3",
+      "engineStrategy": "preset-b",
+      "share": "0x6f41f9E8C2f7a528211040ACD354E1E9b79ccA09",
+      "tvlCapUsd": 10000
+    }
+  ],
+  "ownership": "two-step: ADMIN is pendingOwner until acceptOwnership() on each contract",
+  "txs": [
+    {
+      "step": "deploy VirarStrategyRegistry",
+      "hash": "0x83fbc0a9b78bf5e94b617f7862058f8ff0eff8f448d57cd72b4a994fb8fad23d",
+      "gasUsed": "1178276",
+      "costWei": "7333881039982"
+    },
+    {
+      "step": "registry.setAsset NVDAc",
+      "hash": "0xa6f0ca25a63a8d98be1180a27d2a71164f5fc9cb1c6ff3ab3acb172c7ee2521c",
+      "gasUsed": "54891",
+      "costWei": "339753056161"
+    },
+    {
+      "step": "registry.setAsset METAc",
+      "hash": "0x095f1e1edcbeee8600df4495ed8b9c0936ad6ef8a8f679b5659f24c84e2c2cee",
+      "gasUsed": "54891",
+      "costWei": "339564340903"
+    },
+    {
+      "step": "registry.setAsset GOOGLc",
+      "hash": "0x3a05f6979a5840f8b1608d8ce05ef7977f4f3721eafbda02d01b9eaea082bee2",
+      "gasUsed": "54891",
+      "costWei": "338518777135"
+    },
+    {
+      "step": "registry.setAsset AMZNc",
+      "hash": "0x4fc0d07d9c6e735227ef06d6a9f33cd4de8078433794c02cb8ba2ad85c46b7ff",
+      "gasUsed": "54891",
+      "costWei": "337637941258"
+    },
+    {
+      "step": "registry.setAsset TSLAc",
+      "hash": "0x3e1f0033b8c4942688ca2917d777c960d61f2d7bdc5f51af8206131c897ab67c",
+      "gasUsed": "54891",
+      "costWei": "337637941258"
+    },
+    {
+      "step": "registry.setAsset MSTRc",
+      "hash": "0xc2c0ddc1009f680236d8a73582087f100b34def0d3464ead307ccf2f28b3e335",
+      "gasUsed": "54891",
+      "costWei": "337623637980"
+    },
+    {
+      "step": "registry.setAsset MSFTc",
+      "hash": "0x2933ec5c6ab94beed01000ca4b2ea1180ec1330ed1cf809a05881817c5a16554",
+      "gasUsed": "54891",
+      "costWei": "338065290966"
+    },
+    {
+      "step": "registry.setAsset AAPLc",
+      "hash": "0xfc657e76e1a76156ab0ecb8cedd5588d97a7b74d8780fa7f0b177b0179b7994a",
+      "gasUsed": "54891",
+      "costWei": "337543112883"
+    },
+    {
+      "step": "registry.setAsset WETH",
+      "hash": "0x59eb9fcbe63fcd28a52ddc11ca290de77fa789bf108700a1587436efae68c4af",
+      "gasUsed": "54901",
+      "costWei": "338174361795"
+    },
+    {
+      "step": "registry.setAsset cbBTC",
+      "hash": "0x55e8815fe776f79de366146d523604e16ac8262868ca477b49261307b9b72823",
+      "gasUsed": "62423",
+      "costWei": "383634741756"
+    },
+    {
+      "step": "registry.create flagship",
+      "hash": "0x2c06e766c5e04f268c276d6490d46220c9d72f33fac96b69bc107eb3b9b914fa",
+      "gasUsed": "340371",
+      "costWei": "2062868275839"
+    },
+    {
+      "step": "registry.create ai-eth",
+      "hash": "0xaca65096d04756ba8af32af6ac1457742f7241c343efb81593ef4732166d5d39",
+      "gasUsed": "213053",
+      "costWei": "1297419857973"
+    },
+    {
+      "step": "registry.create saylor",
+      "hash": "0x53565299ecb1a06f86dc9764db4db94a1d3024f253bffab26541c1d167c7fc82",
+      "gasUsed": "133653",
+      "costWei": "813929760528"
+    },
+    {
+      "step": "registry.create defensive",
+      "hash": "0xe833c660a38059c56548a31327f34801537ea1cfa7957d5dd40379d427312863",
+      "gasUsed": "266808",
+      "costWei": "1617187537318"
+    },
+    {
+      "step": "registry.create ai-eth-octane",
+      "hash": "0xdbb29b7d1015e4b993e8b66415d5d21cba9bc66dad331db6506ded0f5105166f",
+      "gasUsed": "213197",
+      "costWei": "1295668244317"
+    },
+    {
+      "step": "registry.create saylor-octane",
+      "hash": "0x189d98c4106bf71bef345f7ef36d1403a6e2dc9cfd4acd058a79d6d679caf7be",
+      "gasUsed": "133797",
+      "costWei": "814428117052"
+    },
+    {
+      "step": "deploy VirarSignalOracle",
+      "hash": "0xe7852415de2e62086866df53a3b665caf0bb356d2b116efd96b4991fee609a0f",
+      "gasUsed": "1942976",
+      "costWei": "11984144075557"
+    },
+    {
+      "step": "deploy VirarFeeModule",
+      "hash": "0xbf26aeb533de5442d87be8919b2d803b7d1e1ab2bdfeacf541ba81cac5aaa5a1",
+      "gasUsed": "354286",
+      "costWei": "2193617218001"
+    },
+    {
+      "step": "deploy VirarVault",
+      "hash": "0xcbeb9f9cb6bf324546a831f995eb64621a476182138727285998111ff041590c",
+      "gasUsed": "4421769",
+      "costWei": "27383919962787"
+    },
+    {
+      "step": "deploy VirarRebalancer",
+      "hash": "0x36ab5b8e16c3f53ec14878d4b8a9ba4e4064aeaf604686a7cd0ad724e22df4ff",
+      "gasUsed": "2904180",
+      "costWei": "17955081784597"
+    },
+    {
+      "step": "deploy VirarYieldAdapter",
+      "hash": "0x6c2664d94248f07667bc6a7d7cf25ac77c35d699bdb93c8c774b1c77b8615bf4",
+      "gasUsed": "776204",
+      "costWei": "4794714696625"
+    },
+    {
+      "step": "vault.openStrategy flagship",
+      "hash": "0x349c2a7c4d0a220b1acc6bd1730f8d5c58da9f1ccd9bc66639dcd963e970804a",
+      "gasUsed": "964902",
+      "costWei": "5804011655516"
+    },
+    {
+      "step": "vault.setCaps flagship",
+      "hash": "0xbed6caac85712b9e6dc4dac55ed3bf3777d4e1be354ae12e3b33e51041bfb420",
+      "gasUsed": "37386",
+      "costWei": "230959438730"
+    },
+    {
+      "step": "vault.openStrategy ai-eth",
+      "hash": "0x26f59b1fd502a790b39e8ddefc5c58fbd292d1ce4a0572a47e4e27c7d502d873",
+      "gasUsed": "844869",
+      "costWei": "5076750744689"
+    },
+    {
+      "step": "vault.setCaps ai-eth",
+      "hash": "0x3694346025e089790100ae82d6af1a931566c7145cffaa0de1bfdd28668efbdf",
+      "gasUsed": "34598",
+      "costWei": "213995694266"
+    },
+    {
+      "step": "vault.openStrategy saylor",
+      "hash": "0xbb368f7b51e2b1429316bf71f81735a4566e63b4492f424b554c64ddb956e09b",
+      "gasUsed": "756125",
+      "costWei": "4544652883516"
+    },
+    {
+      "step": "vault.setCaps saylor",
+      "hash": "0x776f1007f99cb950ba2f1b38806a6d99e3b5006bdc0a9198d250c4e576a10234",
+      "gasUsed": "34598",
+      "costWei": "213984588308"
+    },
+    {
+      "step": "vault.openStrategy defensive",
+      "hash": "0xc0ef18d725a31b0824fa67a96635fff5a3e6584761cd322dd43c479a805ddafd",
+      "gasUsed": "894100",
+      "costWei": "5372189050235"
+    },
+    {
+      "step": "vault.setCaps defensive",
+      "hash": "0xb2ebaeb50adac274485a24965336de42d1d79ff014d1c57d5e6fac9765bbaff7",
+      "gasUsed": "34598",
+      "costWei": "213869411566"
+    },
+    {
+      "step": "vault.openStrategy ai-eth-octane",
+      "hash": "0xfcae5f8f0ad49bec673b276edaf547b9e59f2366407ece8231f2bfbe75247c04",
+      "gasUsed": "845025",
+      "costWei": "5078921666116"
+    },
+    {
+      "step": "vault.setCaps ai-eth-octane",
+      "hash": "0xe17b7f30df718e231c058cc9bb742cd55bc54b6d40e117b0b2aaa4aa139d7eab",
+      "gasUsed": "34598",
+      "costWei": "214289569846"
+    },
+    {
+      "step": "vault.openStrategy saylor-octane",
+      "hash": "0x07f63066ba4ec3a3d94b7da4d169f5b9ea63be41f16de95b9940412a5b5112d9",
+      "gasUsed": "756281",
+      "costWei": "4551324180225"
+    },
+    {
+      "step": "vault.setCaps saylor-octane",
+      "hash": "0x9bb8233a99e87d8a8d55d235d263c972ba189ee0beeca12154e4ace8c19c3f1b",
+      "gasUsed": "34598",
+      "costWei": "214808816630"
+    },
+    {
+      "step": "vault.setRebalancer",
+      "hash": "0x4b26126065aae448b0ae808e8a663219304501a661a47635ccb000b9eded5bce",
+      "gasUsed": "46958",
+      "costWei": "288698935306"
+    },
+    {
+      "step": "vault.setYieldAdapter",
+      "hash": "0xd33f31fa790d95334c77383030f90946e71af67e1298e2a0eb75a0ef748122d4",
+      "gasUsed": "47706",
+      "costWei": "292797043032"
+    },
+    {
+      "step": "rebalancer.setParams",
+      "hash": "0x9eef7d26b4871a6255f1b01b94c4ead713154efe56233d4a5608c751884ff47d",
+      "gasUsed": "34845",
+      "costWei": "216758617327"
+    },
+    {
+      "step": "rebalancer.setRouter KyberSwap",
+      "hash": "0xd034f0168969d4dae50def1f8718970e37949ef1979d712b92a7684cfea80152",
+      "gasUsed": "48335",
+      "costWei": "296775065067"
+    },
+    {
+      "step": "rebalancer.setRouter Velora",
+      "hash": "0xec593f64c7f2494132cd039f0684e73f49cba4226dd9b73e81a4d679f657c1d7",
+      "gasUsed": "48239",
+      "costWei": "296313806344"
+    },
+    {
+      "step": "adapter.setAToken USDC",
+      "hash": "0x7318d33757b1884e06b3ac60345f5b5cb7fc2ea86b01e0304577409ce4d42f22",
+      "gasUsed": "47053",
+      "costWei": "290062976144"
+    },
+    {
+      "step": "adapter.setAToken WETH",
+      "hash": "0x35789564aeaf5a0282208904ce938a410adb50a5e5c5fd7d4e1c9b389c00cb73",
+      "gasUsed": "46837",
+      "costWei": "288080403281"
+    },
+    {
+      "step": "adapter.setAToken cbBTC",
+      "hash": "0x85dab0b1d29c308ef0ba4050910595281fc7ec360ae7951b7f1f9065914db865",
+      "gasUsed": "47029",
+      "costWei": "289909518491"
+    },
+    {
+      "step": "VirarStrategyRegistry.transferOwnership",
+      "hash": "0x224942ee35e60e895b030fc360ff013df5b15e751db582d05c93e884cebf251b",
+      "gasUsed": "48415",
+      "costWei": "297235519122"
+    },
+    {
+      "step": "VirarSignalOracle.transferOwnership",
+      "hash": "0x3f89bdc674e1c66ad35c1b0ce4ae832c6ed1e3e902018150a12a47c91e3ff29a",
+      "gasUsed": "48274",
+      "costWei": "296453973031"
+    },
+    {
+      "step": "VirarFeeModule.transferOwnership",
+      "hash": "0x64b7a2e6afd20bc21173334ffdd32d927a5539b538ceea834ced381e4497d1fb",
+      "gasUsed": "48194",
+      "costWei": "295973973031"
+    },
+    {
+      "step": "VirarVault.transferOwnership",
+      "hash": "0xee86fefae55909e7aa04f210da59797edfe1a5953da93ba14a1a52817a27aa66",
+      "gasUsed": "49432",
+      "costWei": "303401973031"
+    },
+    {
+      "step": "VirarRebalancer.transferOwnership",
+      "hash": "0xe1d2b05d0f699a718536322c43b8a967284b8bbcf52fd5d9755b912f82c3d54a",
+      "gasUsed": "48446",
+      "costWei": "297485973031"
+    },
+    {
+      "step": "VirarYieldAdapter.transferOwnership",
+      "hash": "0x6d0a0fc013c6ca872b3004cd975fb0f937bfa55e758b928fce9a76f293eb6fa7",
+      "gasUsed": "48310",
+      "costWei": "296669973031"
+    }
+  ],
+  "totalCostWei": "118751389221583",
+  "deployerEthSpentWei": "118751389221583"
+}
