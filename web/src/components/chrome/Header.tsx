@@ -29,7 +29,7 @@ export const NAV_ITEMS: NavItem[] = [
   { id: 4, label: "Portfolio", href: "/portfolio" },
   { id: 5, label: "Deposit", href: "/deposit" },
   {
-    id: 6, label: "Docs", href: "/docs/paper", alignRight: true,
+    id: 6, label: "Docs", href: "/docs/paper",
     subMenus: [
       { title: "Read", items: [
         { label: "Whitepaper (PDF)", description: "Virar in three pages", icon: FileText, href: "/whitepaper.pdf" },
@@ -39,8 +39,6 @@ export const NAV_ITEMS: NavItem[] = [
       { title: "Protocol", items: [
         { label: "Contracts", description: "Addresses and verification", icon: FileCode2, href: "/docs/contracts" },
         { label: "Risks", description: "Read before depositing", icon: ShieldAlert, href: "/docs/risks" },
-      ] },
-      { title: "Coming soon", items: [
         { label: "What's next", description: "Composer, index of indexes, and more", icon: Compass, href: "/docs/roadmap" },
       ] },
     ],

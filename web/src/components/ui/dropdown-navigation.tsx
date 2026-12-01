@@ -8,7 +8,7 @@
 import { AnimatePresence, motion } from "framer-motion";
 import { ChevronDown } from "lucide-react";
 import Link from "next/link";
-import { useEffect, useId, useState, type ElementType } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState, type ElementType } from "react";
 import { MENU_MOTION } from "@/components/ui/menu";
 import { INDICATOR_SPRING } from "@/components/ui/segmented-control";
 import { cn } from "@/lib/utils";
@@ -19,9 +19,31 @@ export type NavItem = {
   label: string;
   href: string;
   subMenus?: { title: string; items: NavSubItem[] }[];
-  /** open the menu from the item's right edge (for items near the right of the bar) */
-  alignRight?: boolean;
 };
+
+/** The menu's drop container: left-aligned to its item, nudged left only if it would cross the viewport's right edge. */
+function MenuFrame({ id, children }: { id: string; children: React.ReactNode }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const [shift, setShift] = useState(0);
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const measure = () => setShift((cur) => {
+      // the measured box already includes the current shift; add it back to get the unshifted right edge
+      const over = el.getBoundingClientRect().right + cur - (document.documentElement.clientWidth - 16);
+      return over > 0 ? Math.ceil(over) : 0;
+    });
+    measure();
+    const ro = new ResizeObserver(measure);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+  return (
+    <div ref={ref} className="absolute left-0 top-full z-50 w-auto pt-2" id={id} style={shift ? { transform: `translateX(${-shift}px)` } : undefined}>
+      {children}
+    </div>
+  );
+}
 
 export function DropdownNavigation({ navItems, activeId, className }: { navItems: NavItem[]; activeId?: number | null; className?: string }) {
   const [openMenu, setOpenMenu] = useState<string | null>(null);
@@ -74,14 +96,14 @@ export function DropdownNavigation({ navItems, activeId, className }: { navItems
 
               <AnimatePresence>
                 {open && (
-                  <div className={cn("absolute top-full z-50 w-auto pt-2", navItem.alignRight ? "right-0" : "left-0")} id={menuId}>
+                  <MenuFrame id={menuId}>
                     <motion.div
-                      className={cn("w-max border border-border bg-popover p-4", navItem.alignRight && "max-w-[calc(100vw-7rem)]")}
+                      className="w-max border border-border bg-popover p-4"
                       style={{ borderRadius: 16, boxShadow: "var(--shadow-popover)" }}
                       layoutId={`${uid}-menu`}
                       {...MENU_MOTION}
                     >
-                      <div className="flex w-fit shrink-0 flex-wrap gap-x-9 gap-y-6 overflow-hidden">
+                      <div className="flex w-fit shrink-0 space-x-9 overflow-hidden">
                         {navItem.subMenus!.map((sub) => (
                           <motion.div layout className="w-full" key={sub.title}>
                             <h3 className="mb-4 text-sm font-medium capitalize text-muted-foreground">{sub.title}</h3>
@@ -108,7 +130,7 @@ export function DropdownNavigation({ navItems, activeId, className }: { navItems
                         ))}
                       </div>
                     </motion.div>
-                  </div>
+                  </MenuFrame>
                 )}
               </AnimatePresence>
             </li>
