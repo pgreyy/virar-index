@@ -37,3 +37,6 @@ web/design/prototype.html
 
 # keeper market cache (actions/cache)
 engine/.cache/
+
+# demo video project (never committed)
+demo-video/
