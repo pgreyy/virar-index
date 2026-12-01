@@ -1,26 +1,28 @@
 "use client";
 // Intro, same feel as the footer: the extruded mark (components/sculpture/build.ts) rises into the studio light and
-// makes one full tack (-35° to +35°) while the key light sweeps the bevels; at 2 s the wordmark wipes in beside it
-// (900 ms mask reveal); hold 2.8 s; the curtain lifts (700 ms). About 6 s in all. Light theme uses the footer's
-// light "gallery" materials so the two match.
+// makes one full tack (-35° to +35°) while the key light sweeps the bevels; from 1.8 s the wordmark lands on a water
+// line beside it (RiverWordmark); hold 2.8 s once it is complete; the curtain lifts (700 ms). About 6.8 s in all.
+// Light theme uses the footer's light "gallery" materials so the two match.
 // The head script decides before the first paint (html[data-intro]), so the curtain shows from the first frame in the
 // visitor's theme: first visit only (localStorage), ?intro=1 forces it, the footer's "Replay intro" replays it.
 // The flat SVG mark shows at once while three.js loads; without WebGL the flat mark stays and the wordmark still
-// wipes in. Under reduced motion: mark and wordmark shown still for 1.5 s, then a fade. Esc or the button skips.
+// lands. Under reduced motion: the mark and the complete wordmark fade in, stay 1.5 s, then fade. Esc or the button skips.
 import { useCallback, useEffect, useRef, useState } from "react";
-import { LogoMark, Wordmark } from "@/components/Logo";
+import { LogoMark } from "@/components/Logo";
 import { SHOW_INTRO } from "@/components/providers";
 import { buildSculpture, ease, loadThree, materialsFor, rad, sweepLight } from "@/components/sculpture/build";
+import { RIVER_DONE_AT, RiverWordmark } from "./RiverWordmark";
 
-const WIPE_AT = 2000, WIPE_MS = 900, HOLD_MS = 2800, LIFT_MS = 700;
-const LIFT_AT = WIPE_AT + WIPE_MS + HOLD_MS;
+const HOLD_MS = 2800, LIFT_MS = 700;
+// the wordmark's river landing (RiverWordmark) finishes at RIVER_DONE_AT; the hold starts there
+const LIFT_AT = RIVER_DONE_AT + HOLD_MS;
 const REDUCED_SHOW_MS = 1500;
 export const REPLAY_EVENT = "virar:intro";
 
 function Run({ onDone }: { onDone: () => void }) {
   const host = useRef<HTMLDivElement>(null);
   const flat = useRef<HTMLDivElement>(null);
-  const [phase, setPhase] = useState<"in" | "wipe" | "lift">("in");
+  const [phase, setPhase] = useState<"in" | "lift">("in");
   const [threeReady, setThreeReady] = useState(false);
   const [reduced] = useState(() => typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
   const doneRef = useRef(false);
@@ -36,7 +38,7 @@ function Run({ onDone }: { onDone: () => void }) {
   useEffect(() => {
     const timers = reduced
       ? [setTimeout(finish, REDUCED_SHOW_MS)]
-      : [setTimeout(() => setPhase("wipe"), WIPE_AT), setTimeout(finish, LIFT_AT)];
+      : [setTimeout(finish, LIFT_AT)];
     const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") finish(); };
     window.addEventListener("keydown", onKey);
     return () => { timers.forEach(clearTimeout); window.removeEventListener("keydown", onKey); };
@@ -84,7 +86,6 @@ function Run({ onDone }: { onDone: () => void }) {
     return () => { alive = false; dispose(); };
   }, [reduced]);
 
-  const wordVisible = reduced || phase !== "in";
   return (
     <div id="intro" role="dialog" aria-label="Intro"
       className="intro-curtain fixed inset-0 z-50 flex-col"
@@ -101,9 +102,8 @@ function Run({ onDone }: { onDone: () => void }) {
         <div ref={flat} className="h-[30vh] max-h-[300px] min-h-[160px] shrink-0" style={{ aspectRatio: "1 / 1", opacity: threeReady ? 0 : 1, transition: "opacity 400ms ease" }}>
           <LogoMark size={300} className="h-full w-full" />
         </div>
-        <div className="w-[70vw] max-w-[560px] md:w-[38vw]"
-          style={{ clipPath: wordVisible ? "inset(0 0 0 0)" : "inset(0 100% 0 0)", transition: reduced ? "none" : `clip-path ${WIPE_MS}ms var(--ease-standard)` }}>
-          <Wordmark className="block h-auto w-full" />
+        <div className="w-[70vw] max-w-[560px] md:w-[38vw]">
+          <RiverWordmark reduced={reduced} />
         </div>
       </div>
     </div>

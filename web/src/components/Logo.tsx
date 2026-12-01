@@ -8,7 +8,7 @@ export const LOGO_PATHS = {
   hull: "M9.6 33.4C14.8 32.7 18.9 36.1 22.3 38.5C25.8 35.8 29.9 32.7 34.7 33.4C31.3 36.8 26.8 38.9 22.3 39.9C17.9 38.9 13.4 36.8 9.6 33.4Z",
 };
 
-const mapped = {
+export const mapped = {
   "--ink-primary": "var(--text-primary)",
   "--brand-primary": "var(--accent-primary)",
   "--brand-accent": "var(--text-muted)",
@@ -35,7 +35,7 @@ export function LogoTile({ size = 36 }: { size?: number }) {
 }
 
 /** Wordmark letters of virar-lockup.svg / virar-wordmark.svg (exact paths, in the wordmark group's own coordinates). */
-const WORD = {
+export const WORD = {
   v: "M4 9H12.2L20.4 31.2L28.6 9H36.6L24.2 39H16.6L4 9Z",
   r1: "M66 9H84.5C91.2 9 95.5 13 95.5 18.8C95.5 23.4 92.6 26.8 87.8 28L96.4 39H87.4L79.8 28.8H73.4V39H66V9ZM73.4 15.2V22.8H83.6C86.6 22.8 88.2 21.3 88.2 19C88.2 16.7 86.6 15.2 83.6 15.2H73.4Z",
   a: "M119.5 9H127.3L140 39H132L123.4 17.5L114.8 39H106.8L119.5 9Z",
