@@ -2,6 +2,8 @@ name: keeper-rebalance
 # Schedules are re-registered when this file changes on the default branch.
 # Every 30 minutes on weekdays from 13:00 to 21:30 UTC; the job itself exits unless the US market is open
 # (09:30 to 16:00 New York), which covers both winter and summer time.
+# Primary trigger: an external scheduler calls /api/cron/rebalance, which dispatches this workflow during the US
+# session; GitHub's schedule below is the secondary trigger (it is often late or skipped).
 on:
   schedule:
     - cron: "*/30 13-21 * * 1-5"
