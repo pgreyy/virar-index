@@ -115,7 +115,9 @@ function ScoreChart({ data }: { data: ProtocolState }) {
     { k: "BTC" as const, color: "var(--accent-warning)", dash: "5 3" },
   ];
   const hv = hover ?? n - 1;
-  const months = h.map((p, i) => ({ d: p.date.slice(0, 7), i })).filter((p, k, a) => k === 0 || p.d !== a[k - 1].d);
+  // month labels at each month start; drop one that would sit within 60 units of the previous label
+  const months = h.map((p, i) => ({ d: p.date.slice(0, 7), i })).filter((p, k, a) => k === 0 || p.d !== a[k - 1].d)
+    .filter((p, k, a) => k === a.length - 1 || x(a[k + 1].i) - x(p.i) >= 60);
   return (
     <div className="space-y-3 rounded-[4px] border border-line-strong bg-surface p-4">
       <div className="num flex flex-wrap items-center justify-between gap-3 text-xs">
