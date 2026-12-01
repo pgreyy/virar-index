@@ -97,7 +97,10 @@ function MenuSheet({ open, onClose, active }: { open: boolean; onClose: () => vo
 }
 
 export function Header() {
-  const path = usePathname();
+  // a regenerated (cached) root page renders on the server with the pathname "/index"; treat it as "/" so the
+  // server and the browser pick the same active item
+  const raw = usePathname();
+  const path = raw === "/index" ? "/" : raw;
   const [open, setOpen] = useState(false);
   const button = useRef<HTMLButtonElement>(null);
   const active = (href: string) => (href === "/" ? path === "/" : path.startsWith(href));

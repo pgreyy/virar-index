@@ -5,7 +5,8 @@ import { SegmentedControl } from "@/components/ui/segmented-control";
 import { useRebalances } from "@/components/providers";
 import { useProtocolState } from "@/components/providers";
 import { EXPLORER } from "@/lib/contracts";
-import { localTime, pairName, pct, signed, signedPct, usd, usdK } from "@/lib/format";
+import { pairName, pct, signed, signedPct, usd, usdK, utcDateUpper } from "@/lib/format";
+import { LocalDateTime, LocalTime, useNow } from "@/components/ui/time";
 import type { IndexState, ProtocolState, SlotState } from "@/lib/types";
 
 const Badge = ({ setting }: { setting: IndexState["setting"] }) => (
@@ -125,20 +126,19 @@ function SlotMatrix({ ix }: { ix: IndexState }) {
   );
 }
 
-function useCountdown(iso?: string) {
-  const [now, setNow] = useState(Date.now());
-  useEffect(() => { const t = setInterval(() => setNow(Date.now()), 30_000); return () => clearInterval(t); }, []);
+function useCountdown(iso: string | undefined, asOf: string | undefined) {
+  const now = useNow(asOf); // the snapshot time until mount, so the server and first render agree
   if (!iso) return "–";
-  const s = Math.max(0, (Date.parse(iso) - now) / 1000);
+  const s = Math.max(0, Date.parse(iso) / 1000 - now);
   return `${Math.floor(s / 3600)}h ${Math.floor((s % 3600) / 60)}m`;
 }
 
 function FlipRadar({ data }: { data: ProtocolState }) {
-  const countdown = useCountdown(data.nextSignalUtc);
+  const countdown = useCountdown(data.nextSignalUtc, data.asOf);
   return (
     <div className="space-y-4 p-4">
       <div className="num flex flex-wrap gap-x-6 gap-y-1 text-xs text-ink2">
-        <span>Next signal check in <strong className="text-ink">{countdown}</strong> ({localTime(data.nextSignalUtc)})</span>
+        <span>Next signal check in <strong className="text-ink">{countdown}</strong> (<LocalTime iso={data.nextSignalUtc} />)</span>
         <span>Trading window: <strong className="text-ink">{data.window === "US_SESSION" ? "US session" : "24/5"} · {data.windowOpen ? "open" : "closed"}</strong></span>
       </div>
       {data.indexes.map((ix) => (
@@ -186,7 +186,7 @@ function RebalanceLog() {
             const bps = gross ? e.swaps.reduce((a, s) => a + s.costBps * s.usd, 0) / gross : 0;
             return (
               <tr key={e.tx} className="border-b border-line-subtle align-top last:border-0">
-                <td className="whitespace-nowrap px-4 py-2 text-ink2">{new Date(e.time * 1000).toLocaleString()}</td>
+                <td className="whitespace-nowrap px-4 py-2 text-ink2"><LocalDateTime unixS={e.time} /></td>
                 <td className="px-3 py-2">{e.swaps.map((s, i) => <div key={i}>{s.side} {s.asset} {usd(s.usd)}</div>)}</td>
                 <td className="px-3 py-2 text-right">{bps.toFixed(1)} bps</td>
                 <td className="px-4 py-2 text-right"><a className="text-accent hover:underline" href={`${EXPLORER}/tx/${e.tx}`} target="_blank" rel="noreferrer">{e.tx.slice(0, 10)}… ↗</a></td>
@@ -210,7 +210,7 @@ export function IndexesSurface() {
   return (
     <div className="mx-auto max-w-page space-y-10 px-4 py-10 sm:px-6">
       <div>
-        <div className="t-eyebrow">LIVE PROTOCOL TELEMETRY{data ? ` · ${new Date(data.asOf).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" }).toUpperCase()}` : ""}</div>
+        <div className="t-eyebrow">LIVE PROTOCOL TELEMETRY{data ? ` · ${utcDateUpper(data.asOf)}` : ""}</div>
         <h1 className="t-section mt-1">Indexes, slot matrix and Flip Radar</h1>
       </div>
       {!data ? (

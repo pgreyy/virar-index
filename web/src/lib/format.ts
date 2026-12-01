@@ -23,3 +23,23 @@ export function relTime(unixS: number, now = Date.now() / 1000): string {
 export function localTime(iso: string) {
   return new Date(iso).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", weekday: "short" });
 }
+
+// Stable UTC strings: the server and the browser's first render both use these, so hydration matches.
+const UTC_DAY = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+const UTC_MON = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+const p2 = (n: number) => String(n).padStart(2, "0");
+/** "Tue 23:30 UTC" */
+export function utcTime(iso: string) {
+  const d = new Date(iso);
+  return `${UTC_DAY[d.getUTCDay()]} ${p2(d.getUTCHours())}:${p2(d.getUTCMinutes())} UTC`;
+}
+/** "1 Dec 2026, 23:30 UTC" */
+export function utcDateTime(unixS: number) {
+  const d = new Date(unixS * 1000);
+  return `${d.getUTCDate()} ${UTC_MON[d.getUTCMonth()]} ${d.getUTCFullYear()}, ${p2(d.getUTCHours())}:${p2(d.getUTCMinutes())} UTC`;
+}
+/** "1 DEC 2026" (UTC date) */
+export function utcDateUpper(iso: string) {
+  const d = new Date(iso);
+  return `${d.getUTCDate()} ${UTC_MON[d.getUTCMonth()].toUpperCase()} ${d.getUTCFullYear()}`;
+}

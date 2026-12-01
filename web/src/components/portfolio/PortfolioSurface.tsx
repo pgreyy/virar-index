@@ -3,6 +3,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { useSearchParams } from "next/navigation";
 import { useState } from "react";
+import { LocalDateTime } from "@/components/ui/time";
 import { isAddress, type Hex } from "viem";
 import { useAccount, usePublicClient, useWriteContract } from "wagmi";
 import { base } from "wagmi/chains";
@@ -202,7 +203,7 @@ export function PortfolioSurface() {
                 <div key={`${r.id}-${r.index}`} className="flex flex-wrap items-center justify-between gap-3 border-b border-line-subtle py-2 last:border-0">
                   <span>{r.kind} · {r.name} · {r.unit === "USDC" ? usd(r.amount) : `${r.amount.toFixed(4)} shares`}</span>
                   <span className="flex items-center gap-3 text-ink2">
-                    since {new Date(r.time * 1000).toLocaleString()} · {r.ready ? "ready to settle" : "waiting for the next price round"}
+                    since <LocalDateTime unixS={r.time} /> · {r.ready ? "ready to settle" : "waiting for the next price round"}
                     {r.ready && canWrite && (
                       <TxButton variant="outline" size="sm" status={statusOf(`settle-${r.id}`)} disabled={!!busy}
                         onClick={() => write("Settle", "settle", [BigInt(r.id), 20n], `settle-${r.id}`)}>Settle</TxButton>
@@ -242,7 +243,7 @@ export function PortfolioSurface() {
                 <tbody>
                   {p.activity.map((a) => (
                     <tr key={`${a.tx}-${a.kind}`} className="border-b border-line-subtle last:border-0">
-                      <td className="whitespace-nowrap px-4 py-2 text-ink2">{new Date(a.time * 1000).toLocaleString()}</td>
+                      <td className="whitespace-nowrap px-4 py-2 text-ink2"><LocalDateTime unixS={a.time} /></td>
                       <td className="px-3 py-2">{a.kind}</td>
                       <td className="px-3 py-2 text-ink2">{a.name ?? "–"}</td>
                       <td className="px-3 py-2 text-right">
