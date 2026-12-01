@@ -1,13 +1,16 @@
 "use client";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { LogoMark } from "@/components/Logo";
-import { SHOW_INTRO, useUi } from "@/components/providers";
+import { Lockup } from "@/components/Logo";
+import { SHOW_INTRO } from "@/components/providers";
 
 const TOTAL_MS = 1800;
 
-/** First-visit intro (the head script sets html[data-intro]); replayable from the nav; skipped under reduced motion. */
+/**
+ * First-visit intro. The head script decides before the first paint (html[data-intro]) so the curtain is visible
+ * from the first frame in the visitor's theme, with no flash: first visit only (localStorage), skipped under
+ * prefers-reduced-motion, forced by ?intro=1. Esc or the button skips it.
+ */
 export function IntroCurtain() {
-  const { introKey } = useUi();
   const [progress, setProgress] = useState(0);
   const [gone, setGone] = useState(false);
   const raf = useRef<number | null>(null);
@@ -21,9 +24,8 @@ export function IntroCurtain() {
     setTimeout(() => { delete document.documentElement.dataset.intro; }, 850);
   }, []);
 
-  const run = useCallback(() => {
-    setGone(false);
-    setProgress(0);
+  useEffect(() => {
+    if (!document.documentElement.dataset.intro) return;
     const start = performance.now();
     const tick = (now: number) => {
       const p = Math.min(1, (now - start) / TOTAL_MS);
@@ -32,21 +34,14 @@ export function IntroCurtain() {
     };
     raf.current = requestAnimationFrame(tick);
     timer.current = setTimeout(dismiss, TOTAL_MS);
-  }, [dismiss]);
-
-  useEffect(() => {
-    if (document.documentElement.dataset.intro === "1") run();
-    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape" && document.documentElement.dataset.intro === "1") dismiss(); };
+    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") dismiss(); };
     window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [run, dismiss]);
-
-  useEffect(() => {
-    if (introKey === 0 || !SHOW_INTRO) return;
-    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-    document.documentElement.dataset.intro = "1";
-    run();
-  }, [introKey, run]);
+    return () => {
+      window.removeEventListener("keydown", onKey);
+      if (timer.current) clearTimeout(timer.current);
+      if (raf.current) cancelAnimationFrame(raf.current);
+    };
+  }, [dismiss]);
 
   if (!SHOW_INTRO) return null;
   const angle = -33 * (1 - progress) + 3 * Math.sin(progress * Math.PI);
@@ -75,8 +70,8 @@ export function IntroCurtain() {
               <path key={l.i} d={l.d} fill="none" stroke={l.i === 0 ? "var(--accent-primary)" : "var(--border-strong)"} strokeOpacity={l.i === 0 ? 0.55 : 0.4} strokeWidth={l.i === 0 ? 1.5 : 1} />
             ))}
           </svg>
-          <div className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2" style={{ transform: `translate(-50%, -50%) rotate(${angle}deg)` }}>
-            <LogoMark size={104} />
+          <div className="absolute left-1/2 top-1/2" style={{ transform: `translate(-50%, -50%) rotate(${angle}deg)` }}>
+            <Lockup height={72} />
           </div>
         </div>
         <div className="mt-4 space-y-2">

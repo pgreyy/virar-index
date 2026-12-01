@@ -12,6 +12,8 @@
   },
   "dependencies": {
     "@tanstack/react-query": "5.90.2",
+    "@types/three": "0.180.0",
+    "@vercel/blob": "2.9.0",
     "dotenv": "16.4.7",
     "katex": "0.16.22",
     "next": "15.5.29",
@@ -30,7 +32,6 @@
     "@types/node": "20.19.9",
     "@types/react": "19.2.2",
     "@types/react-dom": "19.2.1",
-    "@types/three": "0.180.0",
     "autoprefixer": "10.4.21",
     "postcss": "8.5.6",
     "tailwindcss": "3.4.19",

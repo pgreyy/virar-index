@@ -71,9 +71,10 @@ input[type="range"].tack:hover::-moz-range-thumb { transform: scale(1.18); }
 .intro { transition: opacity 0.85s var(--ease-standard), transform 0.95s var(--ease-standard); }
 .intro.gone { opacity: 0; pointer-events: none; transform: translateY(-3%); }
 
-/* footer pattern */
-@keyframes pattern-drift { from { transform: translate(0, 0); } to { transform: translate(112px, 112px); } }
-.pattern-drift { animation: pattern-drift 60s linear infinite; }
+/* live ticker: two copies of the row, shifted by half the track for a seamless loop */
+@keyframes ticker-scroll { from { transform: translateX(0); } to { transform: translateX(-50%); } }
+.ticker-track { animation: ticker-scroll 45s linear infinite; }
+.ticker:hover .ticker-track { animation-play-state: paused; }
 
 .no-scrollbar::-webkit-scrollbar { display: none; }
 .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
@@ -98,4 +99,7 @@ input[type="range"].tack:hover::-moz-range-thumb { transform: scale(1.18); }
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { transition-duration: 0ms !important; animation: none !important; scroll-behavior: auto !important; }
+  /* ticker becomes a static row: one copy, scrollable by hand */
+  .ticker { overflow-x: auto; scrollbar-width: none; }
+  .ticker-row[aria-hidden="true"] { display: none; }
 }

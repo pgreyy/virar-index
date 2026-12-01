@@ -33,3 +33,54 @@ export function LogoTile({ size = 36 }: { size?: number }) {
     </span>
   );
 }
+
+/** Wordmark letters of virar-lockup.svg / virar-wordmark.svg (exact paths, in the wordmark group's own coordinates). */
+const WORD = {
+  v: "M4 9H12.2L20.4 31.2L28.6 9H36.6L24.2 39H16.6L4 9Z",
+  r1: "M66 9H84.5C91.2 9 95.5 13 95.5 18.8C95.5 23.4 92.6 26.8 87.8 28L96.4 39H87.4L79.8 28.8H73.4V39H66V9ZM73.4 15.2V22.8H83.6C86.6 22.8 88.2 21.3 88.2 19C88.2 16.7 86.6 15.2 83.6 15.2H73.4Z",
+  a: "M119.5 9H127.3L140 39H132L123.4 17.5L114.8 39H106.8L119.5 9Z",
+  bar: "M113 28.5L133.8 24.8L132.4 29.8L111.6 33.5L113 28.5Z",
+  r2: "M149 9H167.5C174.2 9 178.5 13 178.5 18.8C178.5 23.4 175.6 26.8 170.8 28L179.4 39H170.4L162.8 28.8H156.4V39H149V9ZM156.4 15.2V22.8H166.6C169.6 22.8 171.2 21.3 171.2 19C171.2 16.7 169.6 15.2 166.6 15.2H156.4Z",
+};
+
+function WordGroup() {
+  return (
+    <g transform="translate(56, 1)">
+      <path d={WORD.v} fill="var(--ink-primary, #14243E)" />
+      <rect x="46" y="9" width="7.4" height="30" rx="1" fill="var(--ink-primary, #14243E)" />
+      <path d={WORD.r1} fill="var(--ink-primary, #14243E)" />
+      <path d={WORD.a} fill="var(--ink-primary, #14243E)" />
+      <path d={WORD.bar} fill="var(--brand-accent, #7C94B8)" />
+      <path d={WORD.r2} fill="var(--ink-primary, #14243E)" />
+    </g>
+  );
+}
+
+/** virar-lockup.svg: mark plus wordmark, theme-mapped. `height` in px (width follows the 238 x 48 viewBox). */
+export function Lockup({ height = 32, className }: { height?: number; className?: string }) {
+  return (
+    <svg height={height} width={(height * 238) / 48} viewBox="0 0 238 48" fill="none" xmlns="http://www.w3.org/2000/svg" style={mapped} className={className} role="img" aria-label="VIRAR">
+      <g transform="translate(2, 2)">
+        <path d={LOGO_PATHS.pennant} fill="var(--brand-accent, #7C94B8)" />
+        <path d={LOGO_PATHS.leftSail} fill="var(--ink-primary, #14243E)" />
+        <path d={LOGO_PATHS.rightSail} fill="var(--brand-primary, #2A4D88)" />
+        <path d={LOGO_PATHS.hull} fill="var(--brand-accent, #7C94B8)" />
+      </g>
+      <WordGroup />
+    </svg>
+  );
+}
+
+/**
+ * virar-wordmark.svg at exactly the container width. The viewBox is the letters' bounds (x 60 to 235.4, y 10 to 40)
+ * with the bottom 18% left out, so the letters are cropped there. Colors fixed for the always-dark footer.
+ */
+export function FooterWordmark() {
+  const h = 30 * 0.82;
+  return (
+    <svg viewBox={`60 10 175.4 ${h}`} className="block h-auto w-full" preserveAspectRatio="xMidYMin meet" xmlns="http://www.w3.org/2000/svg"
+      style={{ "--ink-primary": "#F2F4F7", "--brand-accent": "#7C94B8" } as CSSProperties} role="img" aria-label="VIRAR">
+      <WordGroup />
+    </svg>
+  );
+}

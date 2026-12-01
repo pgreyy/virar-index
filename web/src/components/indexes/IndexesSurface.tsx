@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useState } from "react";
-import { useRebalances } from "@/components/chrome/Footer";
+import { useRebalances } from "@/components/providers";
 import { useProtocolState } from "@/components/providers";
 import { EXPLORER } from "@/lib/contracts";
 import { localTime, pairName, pct, signed, signedPct, usd, usdK } from "@/lib/format";

@@ -16,6 +16,7 @@ export const EXPLORER = "https://base.blockscout.com";
 
 export const vaultAbi = parseAbi([
   "function nav(uint256 id) view returns (uint256)",
+  "function priceOf(address token) view returns (uint256)",
   "function navPerShare(uint256 id) view returns (uint256)",
   "function share(uint256 id) view returns (address)",
   "function tvlCap(uint256 id) view returns (uint256)",

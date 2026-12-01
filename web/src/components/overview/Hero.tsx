@@ -1,13 +1,10 @@
 "use client";
-import dynamic from "next/dynamic";
 import Link from "next/link";
-import { useState } from "react";
-import { useProtocolState, useUi } from "@/components/providers";
-import { REGIME_WORD, SCORE_PCT, pairName, pct, signed, signedPct, usd } from "@/lib/format";
+import { useLayoutEffect, useRef, useState } from "react";
+import { useProtocolState } from "@/components/providers";
+import { REGIME_WORD, SCORE_PCT, pairName, pct, signed, signedPct } from "@/lib/format";
 import type { Backtest } from "@/lib/server/backtest";
-import type { IndexState, ProtocolState, SlotState } from "@/lib/types";
-
-const TensionWeb = dynamic(() => import("./TensionWeb"), { ssr: false, loading: () => <div className="h-[380px] sm:h-[430px]" /> });
+import type { IndexState, SlotState } from "@/lib/types";
 
 type Kpi = Backtest["kpi"];
 const SCORES = [-3, -1, 1, 3] as const;
@@ -36,14 +33,34 @@ function KpiStrip({ kpi, flagship }: { kpi: Kpi; flagship?: IndexState }) {
   );
 }
 
+/** The fill's top edge as a fraction of the capsule height (the wave is square, so the edge stays level as it spins). */
+const fillTop = (stockPct: number) => (stockPct === 0 ? 0.06 : stockPct === 100 ? 0.94 : stockPct / 100);
+
 function Capsule({ slot, simScore, apy, onReset }: { slot?: SlotState; simScore: number | null; apy?: number; onReset: () => void }) {
   const score = simScore ?? slot?.score ?? -1;
   const stockPct = SCORE_PCT[score];
   const rivalPct = 100 - stockPct;
   const rival = slot?.rival ?? "USDC";
   const stock = slot?.stock ?? "–";
-  const top = stockPct === 0 ? 6 : stockPct === 100 ? 94 : stockPct;
+  const top = fillTop(stockPct);
   const pair = pairName(stock, rival, stockPct);
+
+  // each text line takes the capsule text color over the fill and text-primary over the empty part
+  const shell = useRef<HTMLDivElement>(null);
+  const lines = useRef<(HTMLElement | null)[]>([]);
+  const [overFill, setOverFill] = useState<boolean[]>([]);
+  useLayoutEffect(() => {
+    const s = shell.current;
+    if (!s) return;
+    const box = s.getBoundingClientRect();
+    setOverFill(lines.current.map((el) => {
+      if (!el) return false;
+      const r = el.getBoundingClientRect();
+      return (r.top + r.height / 2 - box.top) / box.height > top;
+    }));
+  }, [top, slot, score, apy]);
+  const color = (i: number) => (overFill[i] ? "var(--capsule-text)" : "var(--text-primary)");
+
   return (
     <div className="flex flex-col items-center justify-center lg:col-span-3">
       <div className="num mb-3 flex items-center gap-2 text-[10px] uppercase tracking-widest">
@@ -56,22 +73,25 @@ function Capsule({ slot, simScore, apy, onReset }: { slot?: SlotState; simScore:
           </>
         )}
       </div>
-      <div className="capsule flex h-[340px] w-56 flex-col items-center justify-between p-6 text-center"
-        aria-label={slot ? `${pair}: ${stockPct}% ${stock}, ${rivalPct}% ${rival}, score ${signed(score)}${simScore !== null ? " (simulated)" : ""}` : "Loading slot"} role="img">
-        <div className="capsule-wave" style={{ top: `${top}%` }} />
-        <div className="num relative z-10 rounded-full border border-line-strong px-2.5 py-1 text-[11px] uppercase tracking-wider text-ink" style={{ background: "color-mix(in srgb, var(--bg-canvas) 75%, transparent)" }}>
-          {slot ? pair : "–"}
-        </div>
-        <div className="relative z-10 my-auto space-y-1" style={{ color: stockPct <= 50 ? "var(--capsule-text)" : "var(--text-primary)" }}>
-          <div className="font-display text-4xl font-extrabold leading-none">{slot ? `${stockPct}%` : "–"}</div>
-          <div className="num text-[11px] uppercase tracking-wider opacity-90">STOCK WEIGHT</div>
-          <div className="num text-[11px] opacity-80">
-            {rivalPct}% {rival}
-            {rival === "USDC" && apy != null ? ` (${pct(apy, 2)} APY)` : ""}
+      <div ref={shell} className="capsule h-[340px] w-56" role="img"
+        aria-label={slot ? `${pair}: ${stockPct}% ${stock}, ${rivalPct}% ${rival}, score ${signed(score)}${simScore !== null ? " (simulated)" : ""}` : "Loading slot"}>
+        <div className="capsule-wave" style={{ top: `${top * 100}%` }} />
+        {/* safe inner box: 20% clear of the curved top and bottom */}
+        <div className="absolute inset-x-[10%] bottom-[20%] top-[20%] z-10 flex flex-col items-center justify-between text-center">
+          <div className="num rounded-full border border-line-strong px-2.5 py-1 text-[11px] uppercase tracking-wider text-ink" style={{ background: "color-mix(in srgb, var(--bg-canvas) 75%, transparent)" }}>
+            {slot ? pair : "–"}
           </div>
-        </div>
-        <div className="num relative z-10 text-[10px] uppercase tracking-widest" style={{ color: "var(--capsule-text)" }}>
-          SCORE {signed(score)} · {REGIME_WORD[score]}
+          <div className="space-y-1">
+            <div ref={(e) => { lines.current[0] = e; }} className="font-display text-4xl font-extrabold leading-none" style={{ color: color(0) }}>{slot ? `${stockPct}%` : "–"}</div>
+            <div ref={(e) => { lines.current[1] = e; }} className="num text-[10px] uppercase tracking-wider" style={{ color: color(1) }}>STOCK WEIGHT</div>
+            <div ref={(e) => { lines.current[2] = e; }} className="num text-[10px] leading-snug" style={{ color: color(2) }}>
+              {rivalPct}% {rival}
+              {rival === "USDC" && apy != null ? ` (${pct(apy, 2)} APY)` : ""}
+            </div>
+          </div>
+          <div ref={(e) => { lines.current[3] = e; }} className="num max-w-full text-[10px] uppercase leading-snug tracking-widest" style={{ color: color(3) }}>
+            SCORE {signed(score)} · {REGIME_WORD[score]}
+          </div>
         </div>
       </div>
     </div>
@@ -92,7 +112,7 @@ function Simulator({ flagship, sel, setSel, simScore, setSim }: {
     <div className="space-y-5 rounded-[4px] border border-line-strong bg-surface p-5 lg:col-span-4">
       <div className="flex items-center justify-between gap-3 border-b border-line-subtle pb-3">
         <div>
-          <div className="t-label text-accent" style={{ color: "var(--accent-primary)" }}>INTERACTIVE TACK SIMULATOR</div>
+          <div className="t-label" style={{ color: "var(--accent-primary)" }}>INTERACTIVE TACK SIMULATOR</div>
           <div className="t-panel">Scrub ratio R(t) across 3 horizons</div>
         </div>
         <span className="num whitespace-nowrap rounded-[2px] bg-subtle px-2 py-0.5 text-[11px] text-ink2">{h.join(" / ")}d</span>
@@ -140,7 +160,8 @@ function Simulator({ flagship, sel, setSel, simScore, setSim }: {
   );
 }
 
-function CapsuleHero({ kpi, data }: { kpi: Kpi; data?: ProtocolState }) {
+export function Hero({ kpi }: { kpi: Kpi }) {
+  const { data } = useProtocolState();
   const flagship = data?.indexes.find((x) => x.dynamicPartners);
   const [sel, setSel] = useState(0);
   const [sim, setSim] = useState<number | null>(null);
@@ -152,7 +173,7 @@ function CapsuleHero({ kpi, data }: { kpi: Kpi; data?: ProtocolState }) {
             <div className="t-eyebrow inline-flex rounded-[2px] border border-line-strong bg-surface px-3 py-1">AUTO-ROTATING REGIME VAULTS · BASE</div>
             <h1 className="t-hero">Every stock picks its strongest rival.</h1>
             <p className="text-base leading-relaxed text-ink2 sm:text-lg">
-              Virar pairs Coinbase tokenized stocks with ETH, cbBTC or USDC. When the stock leads, the slot holds the stock. When the rival leads, it rotates into the rival, and idle USDC earns Aave yield. The majority asset is always written first.
+              Virar pairs Coinbase tokenized stocks with <strong className="font-bold text-ink">ETH, cbBTC or USDC</strong>. When the stock leads, the slot holds the stock. When the rival leads, it rotates into the rival, and idle USDC earns Aave yield. The majority asset is always written first.
             </p>
             <div className="flex flex-wrap items-center gap-3 pt-1">
               <Link href="/deposit" className={primaryCta}>Deposit USDC on Base →</Link>
@@ -166,129 +187,4 @@ function CapsuleHero({ kpi, data }: { kpi: Kpi; data?: ProtocolState }) {
       </div>
     </section>
   );
-}
-
-function WebHero({ data }: { data?: ProtocolState }) {
-  const flagship = data?.indexes.find((x) => x.dynamicPartners);
-  return (
-    <section className="relative overflow-hidden border-b border-line-subtle">
-      <div className="mx-auto grid max-w-page grid-cols-1 items-center gap-8 px-4 py-12 sm:px-6 lg:grid-cols-12 lg:py-16">
-        <div className="z-10 space-y-5 lg:col-span-5">
-          <div className="t-eyebrow">EQUITIES ↔ CRYPTO · ONE SHARED VAULT</div>
-          <h1 className="t-hero">Two asset classes, held in balance by rules.</h1>
-          <p className="text-base leading-relaxed text-ink2">
-            Each Flagship slot sits between its stock and its rival. Equal risk contribution sizes the slots so each adds the same risk, and the whole index scales into USDC when forecast volatility runs above target.
-          </p>
-          <div className="flex flex-wrap gap-3">
-            <Link href="/indexes" className={primaryCta}>Explore Partner Board</Link>
-            <Link href="/deposit" className={secondaryCta}>Deposit</Link>
-          </div>
-        </div>
-        <div className="relative overflow-hidden rounded-[4px] border border-line-strong bg-surface lg:col-span-7">
-          <TensionWeb slots={flagship?.slots ?? []} />
-          <div className="num absolute bottom-3 left-3 right-3 flex flex-wrap items-center justify-between gap-2 rounded-[3px] border border-line-strong px-3.5 py-2 text-[11px] backdrop-blur-md" style={{ background: "color-mix(in srgb, var(--bg-canvas) 82%, transparent)" }}>
-            <span>DRAG TO ROTATE · {flagship?.slots.length ?? 8} SLOTS</span>
-            <span className="text-accent">VOL TARGET: {flagship ? pct(flagship.volTarget, 0) : "–"} ANN.</span>
-          </div>
-        </div>
-      </div>
-    </section>
-  );
-}
-
-function WakeHero({ data }: { data?: ProtocolState }) {
-  const flagship = data?.indexes.find((x) => x.dynamicPartners);
-  return (
-    <section className="relative border-b border-line-subtle">
-      <div className="mx-auto max-w-page px-4 py-12 sm:px-6 lg:py-16">
-        <div className="mx-auto mb-10 max-w-3xl space-y-4 text-center">
-          <div className="t-eyebrow">LONGITUDINAL REGIME AXIS · RIVAL VS STOCK</div>
-          <h1 className="t-hero">Every slot, placed between its stock and its rival.</h1>
-          <p className="text-sm text-ink2 sm:text-base">Each line plots a Flagship slot&apos;s live position between 100% rival (left) and 100% stock (right).</p>
-        </div>
-        <div className="relative mx-auto max-w-4xl rounded-[4px] border border-line-strong bg-surface p-6 sm:p-8">
-          <div className="num mb-4 flex justify-between border-b border-line-subtle pb-4 text-xs font-bold">
-            <span className="text-warn">← 100% RIVAL (ETH / cbBTC / USDC)</span>
-            <span className="hidden text-muted sm:inline">50 / 50</span>
-            <span className="text-pos">100% STOCK →</span>
-          </div>
-          <div className="space-y-4">
-            {(flagship?.slots ?? []).map((s) => (
-              <div key={s.stock} className="num space-y-1 text-xs">
-                <div className="flex justify-between">
-                  <span className="font-bold">{pairName(s.stock, s.rival, s.stockPct)}</span>
-                  <span className="text-ink2">{s.stockPct}% {s.stock} · {100 - s.stockPct}% {s.rival}</span>
-                </div>
-                <div className="relative flex h-3 items-center overflow-hidden rounded-[2px] border border-line-subtle bg-canvas"
-                  role="img" aria-label={`${s.stock}: ${s.stockPct}% stock`}>
-                  <div className="h-full transition-all duration-500" style={{ width: `${s.stockPct}%`, background: "linear-gradient(90deg, var(--accent-secondary), var(--accent-primary))" }} />
-                  <div className="absolute inset-y-0 left-1/2 w-px bg-[var(--text-muted)]" />
-                </div>
-              </div>
-            ))}
-            {!flagship && <div className="t-data text-muted">Syncing oracle rounds…</div>}
-          </div>
-        </div>
-      </div>
-    </section>
-  );
-}
-
-function SwissHero({ kpi, data }: { kpi: Kpi; data?: ProtocolState }) {
-  const f = data?.indexes.find((x) => x.dynamicPartners);
-  const stocks = f ? f.slots.reduce((a, s) => a + s.weight * (s.stockPct / 100), 0) : null;
-  const crypto = f ? f.slots.reduce((a, s) => a + (s.rival === "USDC" ? 0 : s.weight * (1 - s.stockPct / 100)), 0) : null;
-  const leaders = f ? f.slots.filter((s) => s.stockPct >= 50).map((s) => s.stock) : [];
-  return (
-    <section className="relative border-b border-line-subtle">
-      <div className="mx-auto grid max-w-page grid-cols-1 lg:grid-cols-12">
-        <div className="flex flex-col justify-between border-b border-line-subtle p-8 sm:p-12 lg:col-span-6 lg:border-b-0 lg:border-r lg:p-16">
-          <div className="space-y-6">
-            <div className="num text-xs uppercase tracking-widest text-muted">SYSTEMATIC REGIME ROTATION ON BASE</div>
-            <h1 className="font-display text-4xl font-bold leading-[1.03] tracking-tight sm:text-6xl">Clarity, across every stock-vs-crypto pair.</h1>
-            <p className="max-w-lg text-base leading-relaxed text-ink2">
-              Virar replaces discretionary timing with a rules-based 21/63/252-day trend engine. Opposite trades across all six indexes net inside one shared vault before touching DEX liquidity.
-            </p>
-          </div>
-          <div className="flex flex-wrap gap-3 pt-8">
-            <Link href="/deposit" className="num rounded-[3px] bg-[var(--text-primary)] px-5 py-3 text-xs font-semibold text-canvas">Deposit</Link>
-            <Link href="/indexes" className="num rounded-[3px] border border-line-strong px-5 py-3 text-xs font-semibold">Inspect live telemetry</Link>
-          </div>
-        </div>
-        <div className="hero-grid flex flex-col justify-center bg-surface p-8 sm:p-12 lg:col-span-6 lg:p-16">
-          <div className="mx-auto w-full max-w-md space-y-5 rounded-[6px] border border-line-strong bg-canvas p-6" style={{ boxShadow: "var(--shadow-popover)" }}>
-            <div className="num flex items-center justify-between text-xs">
-              <span className="text-muted">LIVE FLAGSHIP SPLIT</span>
-              <span className="rounded-[2px] bg-accent px-2 py-0.5 text-on-accent">STEADY {f ? pct(f.volTarget, 0) : "–"} VOL</span>
-            </div>
-            <div className="num grid grid-cols-2 gap-4">
-              <div>
-                <div className="text-3xl font-bold">{pct(stocks)}</div>
-                <div className="text-[11px] text-muted">STOCKS{leaders.length ? ` (${leaders.slice(0, 3).join(", ")}${leaders.length > 3 ? "…" : ""})` : ""}</div>
-              </div>
-              <div>
-                <div className="text-3xl font-bold text-accent">{pct(f?.usdcWeight)}</div>
-                <div className="text-[11px] text-muted">USDC (AAVE V3 YIELD)</div>
-              </div>
-            </div>
-            {crypto != null && crypto > 0.0005 && <div className="num text-[11px] text-muted">ETH and cbBTC legs: {pct(crypto)}</div>}
-            <div className="num space-y-1 border-t border-line-subtle pt-4 text-xs">
-              <div className="text-[10px] text-muted">FLAGSHIP NAV / SHARE</div>
-              <div className="text-2xl font-bold">{f ? usd(f.navPerShare, 4) : "–"}</div>
-              <div className="text-[10px] text-muted">Backtested OOS CAGR {pct(kpi.cagr)} · {BACKTEST_NOTE}</div>
-            </div>
-          </div>
-        </div>
-      </div>
-    </section>
-  );
-}
-
-export function Hero({ kpi }: { kpi: Kpi }) {
-  const { archetype } = useUi();
-  const { data } = useProtocolState();
-  if (archetype === "MONOLITH") return <WebHero data={data} />;
-  if (archetype === "WAKE") return <WakeHero data={data} />;
-  if (archetype === "EDITORIAL") return <SwissHero kpi={kpi} data={data} />;
-  return <CapsuleHero kpi={kpi} data={data} />;
 }

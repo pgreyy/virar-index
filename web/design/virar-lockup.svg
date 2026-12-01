@@ -1,0 +1,32 @@
+<svg width="238" height="48" viewBox="0 0 238 48" fill="none" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="VIRAR">
+  <!-- =================================================================== -->
+  <!-- 1. VIRAR 'V' SAILBOAT MONOGRAM                                      -->
+  <!-- =================================================================== -->
+  <g transform="translate(2, 2)">
+    <!-- Masthead Pennant -->
+    <path d="M24 5L18.5 6.8L23.3 8.8" fill="var(--brand-accent, #7C94B8)" />
+    <!-- Left Sail / Left Stroke of the 'V' -->
+    <path d="M9 12.5C12.8 20.5 16.5 27 20.2 31.4C18.9 23.8 19.6 16.5 22.6 10C16.8 11.4 12.4 12.1 9 12.5Z" fill="var(--ink-primary, #14243E)" />
+    <!-- Right Sail / Right Stroke of the 'V' -->
+    <path d="M24.8 9.6C23.8 17.2 23.8 24.4 24.5 31.4C29.3 26.2 33.1 19.6 35.1 12C31 14.1 27.9 12.7 24.8 9.6Z" fill="var(--brand-primary, #2A4D88)" />
+    <!-- Sweeping Wave-Keel Hull / Vertex of the 'V' -->
+    <path d="M9.6 33.4C14.8 32.7 18.9 36.1 22.3 38.5C25.8 35.8 29.9 32.7 34.7 33.4C31.3 36.8 26.8 38.9 22.3 39.9C17.9 38.9 13.4 36.8 9.6 33.4Z" fill="var(--brand-accent, #7C94B8)" />
+  </g>
+
+  <!-- =================================================================== -->
+  <!-- 2. CUSTOM BESPOKE VECTOR WORDMARK (SAIL-SHEARED V + WIND-SLASH A)   -->
+  <!-- =================================================================== -->
+  <g transform="translate(56, 1)">
+    <!-- Custom V with sail-rake angle -->
+    <path d="M4 9H12.2L20.4 31.2L28.6 9H36.6L24.2 39H16.6L4 9Z" fill="var(--ink-primary, #14243E)" />
+    <!-- Architectural I -->
+    <rect x="46" y="9" width="7.4" height="30" rx="1" fill="var(--ink-primary, #14243E)" />
+    <!-- R with clean geometric bowl & leg -->
+    <path d="M66 9H84.5C91.2 9 95.5 13 95.5 18.8C95.5 23.4 92.6 26.8 87.8 28L96.4 39H87.4L79.8 28.8H73.4V39H66V9ZM73.4 15.2V22.8H83.6C86.6 22.8 88.2 21.3 88.2 19C88.2 16.7 86.6 15.2 83.6 15.2H73.4Z" fill="var(--ink-primary, #14243E)" />
+    <!-- A with aerodynamic wind-tacking accent crossbar -->
+    <path d="M119.5 9H127.3L140 39H132L123.4 17.5L114.8 39H106.8L119.5 9Z" fill="var(--ink-primary, #14243E)" />
+    <path d="M113 28.5L133.8 24.8L132.4 29.8L111.6 33.5L113 28.5Z" fill="var(--brand-accent, #7C94B8)" />
+    <!-- Final R (upright, authoritative, balanced) -->
+    <path d="M149 9H167.5C174.2 9 178.5 13 178.5 18.8C178.5 23.4 175.6 26.8 170.8 28L179.4 39H170.4L162.8 28.8H156.4V39H149V9ZM156.4 15.2V22.8H166.6C169.6 22.8 171.2 21.3 171.2 19C171.2 16.7 169.6 15.2 166.6 15.2H156.4Z" fill="var(--ink-primary, #14243E)" />
+  </g>
+</svg>

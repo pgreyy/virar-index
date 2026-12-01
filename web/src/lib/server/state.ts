@@ -1,18 +1,14 @@
 // Assembles GET /api/state: onchain reads (vault, oracle, registry, adapter, Aave) on every call, merged with the
 // cached engine state (votes, R changes, partner scores, days held, distance to flip, switch log).
-import { createPublicClient, formatUnits, http } from "viem";
-import { base } from "viem/chains";
+import { formatUnits } from "viem";
 import { isSessionOpen, isUsMarketOpen } from "../../../../engine/src/session.js";
 import deployment from "../../../../deployments/base.json";
-import { AAVE_POOL, C, START_BLOCK, USDC, aaveAbi, adapterAbi, INDEX_NAMES, oracleAbi, registryAbi, vaultAbi } from "../contracts";
+import { AAVE_POOL, C, USDC, aaveAbi, adapterAbi, INDEX_NAMES, oracleAbi, registryAbi, vaultAbi } from "../contracts";
 import type { IndexState, ProtocolState, Rival, SlotState } from "../types";
 import { engineState } from "./engine";
+import { client } from "./rpc";
+import { navDaysAgo, readSnapshots } from "./snapshots";
 
-export const rpcUrl = () => process.env.BASE_RPC_URL || "https://mainnet.base.org";
-export const client = () =>
-  createPublicClient({ chain: base, transport: http(rpcUrl(), { retryCount: 2, timeout: 20_000 }), batch: { multicall: true } });
-
-const BLOCKS_PER_DAY = 43_200n; // Base: 2 s blocks
 const RIVAL_CODE: Rival[] = ["USDC", "ETH", "BTC"];
 const e18 = (x: bigint) => Number(formatUnits(x, 18));
 
@@ -31,7 +27,7 @@ const PCT_SCORE: Record<number, SlotState["score"]> = { 0: -3, 33: -1, 67: 1, 10
 
 export async function protocolState(): Promise<ProtocolState> {
   const pc = client();
-  const [eng, head] = await Promise.all([engineState(), pc.getBlockNumber()]);
+  const [eng, snaps] = await Promise.all([engineState(), readSnapshots()]);
   const ids = deployment.strategies.map((s) => BigInt(s.id));
 
   const [instantWindow, exitFeeBps, offHoursFeeBps, availableUsdc, globalCap, totalNav, parked, liquidBps, reserve] = await Promise.all([
@@ -48,16 +44,6 @@ export async function protocolState(): Promise<ProtocolState> {
   // Aave rates are per-second-compounded APRs in ray (1e27)
   const apr = Number(reserve.currentLiquidityRate) / 1e27;
   const aaveUsdcApy = Math.pow(1 + apr / 31_536_000, 31_536_000) - 1;
-
-  const navAt = async (id: bigint, blocksAgo: bigint): Promise<number | null> => {
-    const block = head - blocksAgo;
-    if (block < START_BLOCK) return null;
-    try {
-      return e18(await pc.readContract({ address: C.VirarVault, abi: vaultAbi, functionName: "navPerShare", args: [id], blockNumber: block }));
-    } catch {
-      return null;
-    }
-  };
 
   const indexes: IndexState[] = await Promise.all(
     ids.map(async (id) => {
@@ -96,7 +82,8 @@ export async function protocolState(): Promise<ProtocolState> {
           distToFlip: { pct: st.flipPct, pendingDays: rival === es.partner ? es.pendingDays : 0 },
         };
       });
-      const [ret7, ret30] = await Promise.all([navAt(id, 7n * BLOCKS_PER_DAY), navAt(id, 30n * BLOCKS_PER_DAY)]);
+      // 7d and 30d returns from the daily snapshots (null until the index has that much history)
+      const ret7 = navDaysAgo(snaps, Number(id), 7), ret30 = navDaysAgo(snaps, Number(id), 30);
       const ps = e18(navPs);
       return {
         id: Number(id),
