@@ -1,9 +1,12 @@
 "use client";
 // Footer art: the Virar mark as an extruded studio sculpture. The 4 icon paths of virar-lockup.svg go through three's
 // SVGLoader and ExtrudeGeometry (depth 4 on the 44-unit icon, small bevel), lit by a warm key from the upper left, a
-// faint cool rim from behind right and a low ambient. It "tacks": Y rotation -28° to +28° over 4 s (ease in-out),
-// hold 3 s, back, forever, with a tiny bob. 30 fps cap, pixel ratio max 1.5, paused off screen; one still frame at
-// -18° under reduced motion and below 768px. Three.js loads only when the footer comes near.
+// faint cool rim from behind right and a low ambient. It "tacks": Y rotation -35° to +35° in 3 s (ease in-out), hold
+// 1.2 s, back, forever; the key light sweeps with each tack so the bevels flash as it turns. A slow drift runs on top
+// (X rotation ±4° over 9 s, bob 2% over 6 s), so it is never fully still. Under reduced motion only the drift runs.
+// 30 fps cap, pixel ratio max 1.5. The loop runs only while the footer is on screen (threshold 0.05, rootMargin
+// 200px) and resumes when it comes back. Below 768px: one still frame. Three.js loads only when the footer comes near.
+// The container's data-state ("loading", "running", "paused", "still") shows what the loop is doing.
 import { useEffect, useRef, type RefObject } from "react";
 import { LOGO_PATHS } from "@/components/Logo";
 
@@ -25,19 +28,20 @@ export function Sculpture({ bandRef }: { bandRef: RefObject<HTMLElement | null> 
     near.observe(el);
     return () => { alive = false; near.disconnect(); cleanup(); };
   }, [bandRef]);
-  return <div ref={box} className="pointer-events-none absolute inset-0" aria-hidden="true" />;
+  return <div ref={box} data-state="loading" className="pointer-events-none absolute inset-0" aria-hidden="true" />;
 }
 
 const rad = (d: number) => (d * Math.PI) / 180;
 const ease = (x: number) => (x < 0.5 ? 2 * x * x : 1 - Math.pow(-2 * x + 2, 2) / 2);
 
-/** Tacking angle at time t (s): 4 s swing, 3 s hold, 4 s swing back, 3 s hold. */
+const TURN = 3, HOLD = 1.2, AMP = 35;
+/** Tacking angle (degrees) at time t (s): 3 s turn, 1.2 s hold, 3 s turn back, 1.2 s hold. */
 function tack(t: number) {
-  const p = t % 14;
-  if (p < 4) return -28 + 56 * ease(p / 4);
-  if (p < 7) return 28;
-  if (p < 11) return 28 - 56 * ease((p - 7) / 4);
-  return -28;
+  const p = t % (2 * (TURN + HOLD));
+  if (p < TURN) return -AMP + 2 * AMP * ease(p / TURN);
+  if (p < TURN + HOLD) return AMP;
+  if (p < 2 * TURN + HOLD) return AMP - 2 * AMP * ease((p - TURN - HOLD) / TURN);
+  return -AMP;
 }
 
 function mount(
@@ -46,7 +50,8 @@ function mount(
   el: HTMLDivElement,
   bandRef: RefObject<HTMLElement | null>,
 ): () => void {
-  const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches || window.innerWidth < 768;
+  const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const still = window.innerWidth < 768;
   const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5));
   renderer.setSize(el.clientWidth, el.clientHeight);
@@ -112,30 +117,42 @@ function mount(
   layout();
 
   const pose = (t: number) => {
-    pivot.rotation.y = rad(still ? -18 : tack(t));
-    pivot.position.set(base.x, base.y + (still ? 0 : Math.sin(t * 0.9) * 0.006 * visH), 0);
+    const turning = !still && !reduced;
+    const y = turning ? tack(t) : -18;
+    const drift = still ? 0 : 1;
+    pivot.rotation.y = rad(y);
+    pivot.rotation.x = rad(4 * Math.sin((2 * Math.PI * t) / 9)) * drift;
+    pivot.position.set(base.x, base.y + 0.02 * visH * Math.sin((2 * Math.PI * t) / 6) * drift, 0);
+    // the key light follows the tack a little and brightens while the mark is turning, so the bevels flash
+    const a = y / AMP;
+    const speed = turning ? Math.min(1, Math.abs(tack(t + 0.05) - tack(t - 0.05)) / 4) : 0;
+    key.position.set(-40 + 22 * a, 50 - 6 * a, 60 - 12 * Math.abs(a));
+    key.intensity = 2.4 + 1.4 * speed;
   };
 
-  let raf = 0, last = 0, visible = true;
+  // the loop runs only while the footer is on screen
+  let raf = 0, last = 0;
   const t0 = performance.now();
   const frame = (now: number) => {
     raf = requestAnimationFrame(frame);
-    if (!visible || now - last < 1000 / 30) return;
+    if (now - last < 1000 / 30) return;
     last = now;
     pose((now - t0) / 1000);
     renderer.render(scene, camera);
   };
+  const start = () => { if (!raf && !still) { el.dataset.state = "running"; raf = requestAnimationFrame(frame); } };
+  const stop = () => { if (raf) { cancelAnimationFrame(raf); raf = 0; } if (!still) el.dataset.state = "paused"; };
   pose(0);
   renderer.render(scene, camera);
-  if (!still) raf = requestAnimationFrame(frame);
+  el.dataset.state = still ? "still" : "paused";
 
-  const seen = new IntersectionObserver((e) => { visible = e.some((x) => x.isIntersecting); });
+  const seen = new IntersectionObserver((e) => (e.some((x) => x.isIntersecting) ? start() : stop()), { threshold: 0.05, rootMargin: "200px 0px" });
   seen.observe(el);
-  const resize = () => { layout(); if (still) { pose(0); renderer.render(scene, camera); } };
+  const resize = () => { layout(); if (still || !raf) { pose((performance.now() - t0) / 1000); renderer.render(scene, camera); } };
   window.addEventListener("resize", resize);
 
   return () => {
-    cancelAnimationFrame(raf);
+    stop();
     seen.disconnect();
     window.removeEventListener("resize", resize);
     geos.forEach((g) => g.dispose());
