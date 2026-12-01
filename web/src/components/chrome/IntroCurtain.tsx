@@ -19,6 +19,11 @@ const HOLD_MS = 1500, LIFT_MS = 600;
 const LIFT_AT = RIVER_DONE_AT + HOLD_MS;
 const REDUCED_SHOW_MS = 1500;
 const SETTLE_MS = 600; // the sculpture touches the water: the large ring wave starts here
+// One centered group. Portrait: the sculpture slot on top (a 40vh box, so the mark itself is ~32vh), the wordmark
+// below at 78vw, pulled up so the gap below the hull is ~4vh. Landscape (phones and tablets too): side by side.
+const COMPOSITION = "relative flex flex-1 items-center justify-center px-6 portrait:flex-col landscape:flex-row landscape:gap-12";
+const MARK_BOX = "shrink-0 portrait:h-[40vh] landscape:h-[30vh] landscape:max-h-[300px] landscape:min-h-[120px]";
+const WORD_BOX = "relative z-10 portrait:-mt-[6vw] portrait:w-[78vw] landscape:w-[38vw] landscape:max-w-[560px]";
 export const REPLAY_EVENT = "virar:intro";
 
 function Run({ onDone }: { onDone: () => void }) {
@@ -61,23 +66,31 @@ function Run({ onDone }: { onDone: () => void }) {
       try { s = buildSculpture(THREE, SVGLoader, el, materialsFor(theme)); } catch { return; } // no WebGL: flat fallback
       const water = buildWater(THREE, s.scene, { count: window.innerWidth < 768 ? 8000 : 25000, theme, pixelRatio: s.renderer.getPixelRatio() });
       let base = { x: 0, y: 0 };
+      // Framing. The camera's view is shifted (setViewOffset) so the water's horizon sits just above the wordmark
+      // baseline, with the eye EYE units above the water: the surface reaches the baseline at the letters' depth and
+      // spreads below it. Portrait (taller than wide): the sculpture stays in its slot above the wordmark (nothing
+      // overlaps). Landscape: the sculpture sits on the water beside the wordmark.
+      const EYE = 1;
       const frameTo = () => {
         s.resize();
         const W = el.clientWidth || 1, H = el.clientHeight || 1;
+        const portrait = H > W;
         const r = flat.current!.getBoundingClientRect();
+        const wr = wordBox.current?.querySelector("svg")?.getBoundingClientRect();
+        const lineY = wr ? wr.top + wr.height * BASELINE_FRACTION : r.top + (r.height * 40) / 44;
+        const pxPerUnit = H / s.visH;
+        const dy = lineY - H / 2 - EYE * pxPerUnit; // shifts the horizon from mid-screen to just above the baseline
+        s.camera.setViewOffset(W, H, 0, -dy, W, H);
+        const toWorld = (sx: number, sy: number) => ({ x: (sx / W - 0.5) * s.visW, y: (0.5 - (sy - dy) / H) * s.visH });
         const iconPx = (r.height * 35) / 44; // the mark spans y 5 to 40 of its 44-unit box
         const scale = ((iconPx / H) * s.visH) / s.iconH;
         s.pivot.scale.setScalar(scale);
         const halfH = (s.iconH * scale) / 2;
-        const toX = (sx: number) => (sx / W - 0.5) * s.visW;
-        // the waterline is the wordmark's baseline, so the letters land on the surface
-        const wr = wordBox.current?.querySelector("svg")?.getBoundingClientRect();
-        const lineY = wr ? wr.top + wr.height * BASELINE_FRACTION : r.top + (r.height * 40) / 44;
-        const waterY = (0.5 - lineY / H) * s.visH;
-        water.setLevel(waterY);
-        base = { x: toX(r.left + r.width / 2), y: waterY + halfH * 0.9 }; // hull slightly in the water
+        water.setLevel(-EYE);
+        const slot = toWorld(r.left + r.width / 2, r.top + (r.height * 22.45) / 44);
+        base = portrait ? slot : { x: slot.x, y: -EYE + halfH * 0.9 }; // landscape: hull slightly in the water
         const impacts = [{ x: base.x, z: 0, t0: SETTLE_MS / 1000, amp: 2.2 }];
-        if (wr) LETTERS.forEach((l, i) => impacts.push({ x: toX(wr.left + ((l.cx - 56) / 183.4) * wr.width), z: 0, t0: landAt(i) / 1000, amp: 0.75 }));
+        if (wr) LETTERS.forEach((l, i) => impacts.push({ x: toWorld(wr.left + ((l.cx - 56) / 183.4) * wr.width, 0).x, z: 0, t0: landAt(i) / 1000, amp: 0.75 }));
         water.setImpacts(impacts);
       };
       frameTo();
@@ -119,11 +132,11 @@ function Run({ onDone }: { onDone: () => void }) {
       <div ref={host} className="absolute inset-0" style={{ opacity: threeReady ? 1 : 0, transition: "opacity 600ms ease" }} aria-hidden="true" />
       <div className="intro-fade pointer-events-none absolute inset-0" aria-hidden="true" />
       {/* composition: mark left, wordmark right (stacked on phones) */}
-      <div className="relative flex flex-1 flex-col items-center justify-center gap-8 px-6 md:flex-row md:gap-12">
-        <div ref={flat} className="h-[30vh] max-h-[300px] min-h-[160px] shrink-0" style={{ aspectRatio: "1 / 1", opacity: threeReady ? 0 : 1, transition: "opacity 400ms ease" }}>
+      <div className={COMPOSITION}>
+        <div ref={flat} className={MARK_BOX} style={{ aspectRatio: "1 / 1", opacity: threeReady ? 0 : 1, transition: "opacity 400ms ease" }}>
           <LogoMark size={300} className="h-full w-full" />
         </div>
-        <div ref={wordBox} className="relative z-10 w-[70vw] max-w-[560px] md:w-[38vw]">
+        <div ref={wordBox} className={WORD_BOX}>
           <RiverWordmark reduced={reduced} />
         </div>
       </div>
@@ -149,9 +162,9 @@ export function IntroCurtain() {
   if (!run) {
     return (
       <div id="intro" className="intro-curtain fixed inset-0 z-50 flex-col" aria-hidden="true">
-        <div className="relative flex flex-1 flex-col items-center justify-center gap-8 px-6 md:flex-row md:gap-12">
-          <div className="h-[30vh] max-h-[300px] min-h-[160px] shrink-0" style={{ aspectRatio: "1 / 1" }}><LogoMark size={300} className="h-full w-full" /></div>
-          <div className="w-[70vw] max-w-[560px] md:w-[38vw]" />
+        <div className={COMPOSITION}>
+          <div className={MARK_BOX} style={{ aspectRatio: "1 / 1" }}><LogoMark size={300} className="h-full w-full" /></div>
+          <div className={WORD_BOX} />
         </div>
       </div>
     );
