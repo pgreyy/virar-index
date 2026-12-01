@@ -46,8 +46,9 @@ export function Ticker() {
     }
     items.push(<span key="apy"><strong className="text-ink">Aave USDC APY</strong>: {pct(data.aaveUsdcApy, 2)}</span>);
     items.push(<span key="tvl"><strong className="text-ink">Total TVL</strong>: {usd(data.vault.totalTvl)}</span>);
-    items.push(<span key="sig"><strong className="text-ink">Next signal check</strong>: {localTime(data.nextSignalUtc)}</span>);
-    items.push(<span key="reb"><strong className="text-ink">Last rebalance</strong>: {last ? relTime(last.time) : reb.isLoading ? "–" : "none yet"}</span>);
+    // time-of-day values: the server renders them in UTC, the browser in the visitor's zone
+    items.push(<span key="sig"><strong className="text-ink">Next signal check</strong>: <span suppressHydrationWarning>{localTime(data.nextSignalUtc)}</span></span>);
+    items.push(<span key="reb"><strong className="text-ink">Last rebalance</strong>: <span suppressHydrationWarning>{last ? relTime(last.time) : reb.isLoading ? "n/a" : "none yet"}</span></span>);
   }
   const row = (hidden: boolean) => (
     <div className="ticker-row flex shrink-0 items-center gap-16 pr-16" aria-hidden={hidden || undefined}>

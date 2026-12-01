@@ -4,6 +4,7 @@
 !/engine
 !/docs
 !/deployments
+!/llms.txt
 .env
 .env.*
 _private
