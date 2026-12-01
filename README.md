@@ -7,13 +7,17 @@
 
 **Virar Index runs six onchain indexes on Base that pair Coinbase tokenized stocks with ETH, cbBTC or USDC. Each stock holds its position while it beats its rival and rotates into the rival when it does not.**
 
-[Live app](https://virar.greyy.cc) · [Whitepaper (PDF)](docs/Virar_Whitepaper.pdf) · [Technical paper](docs/TECHNICAL_PAPER.md) · [Contracts](#live-on-base-mainnet) · [What's next](docs/ROADMAP.md) · [Demo video](#demo-video)
-
-<!-- demo-video: replace the #demo-video link above with the video URL -->
+[Live app](https://virar.greyy.cc) · [Whitepaper (PDF)](docs/Virar_Whitepaper.pdf) · [Technical paper](docs/TECHNICAL_PAPER.md) · [Contracts](#live-on-base-mainnet) · [What's next](docs/ROADMAP.md) · [Demo video](https://youtu.be/Si1_KYNhSjE)
 
 [![CI](../../actions/workflows/ci.yml/badge.svg)](../../actions/workflows/ci.yml)
 
 </div>
+
+## Watch the demo
+
+[![Virar Index demo video: every stock picks its strongest rival](docs/assets/demo-thumbnail.png)](https://youtu.be/Si1_KYNhSjE)
+
+A walkthrough of the live app on Base mainnet, about 2 minutes: [https://youtu.be/Si1_KYNhSjE](https://youtu.be/Si1_KYNhSjE)
 
 ## TL;DR for judges
 
@@ -239,7 +243,7 @@ Keepers in production run as GitHub Actions ([.github/workflows](.github/workflo
 
 ## Demo video
 
-Coming soon.
+[https://youtu.be/Si1_KYNhSjE](https://youtu.be/Si1_KYNhSjE) (about 2 minutes). See also [Watch the demo](#watch-the-demo) at the top.
 
 ## Licence
 

@@ -6,6 +6,8 @@ Track: Programmable Stock Markets, Base.
 Live app: https://virar.greyy.cc
 Status: live on Base mainnet (chain id 8453) from block 64302774. Unaudited. Deposits capped at 10k to 15k USD per index, 400k USD in total.
 
+Demo video (about 2 minutes, walkthrough of the live app on Base mainnet): https://youtu.be/Si1_KYNhSjE
+
 ## Key claims (each with its evidence)
 
 - Every stock picks its strongest rival daily by dual momentum: ETH and BTC are scored against USD over three horizons; USDC is fixed at 0, so cash wins only when both trend down. Evidence: engine/backtest/sim.ts (choosePartners), engine/backtest/partners.test.ts (tie-break rule), docs/TECHNICAL_PAPER.md section 5.

@@ -2,6 +2,8 @@
 
 All numbers in a real answer come from the endpoints, fetched in that conversation. The values below show the shape of a reply only.
 
+To show someone Virar in action, share the demo video: https://youtu.be/Si1_KYNhSjE
+
 ## "What's Virar doing today?"
 
 Call: `GET https://virar.greyy.cc/api/state`

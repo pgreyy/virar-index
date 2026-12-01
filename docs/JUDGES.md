@@ -2,7 +2,7 @@
 
 Virar Index runs six onchain indexes on Base that pair Coinbase tokenized stocks with ETH, cbBTC or USDC. Each stock holds its position while it beats its rival and rotates into the rival when it does not. This page maps each Stocks Maxxing judging criterion to evidence in this repository and onchain. Track: **Programmable Stock Markets, Base**.
 
-Live app: [virar.greyy.cc](https://virar.greyy.cc). Contracts and transaction hashes: [README, Live on Base mainnet](../README.md#live-on-base-mainnet). Full method: [TECHNICAL_PAPER.md](TECHNICAL_PAPER.md).
+Live app: [virar.greyy.cc](https://virar.greyy.cc). Demo video (about 2 minutes): [https://youtu.be/Si1_KYNhSjE](https://youtu.be/Si1_KYNhSjE). Contracts and transaction hashes: [README, Live on Base mainnet](../README.md#live-on-base-mainnet). Full method: [TECHNICAL_PAPER.md](TECHNICAL_PAPER.md).
 
 | Criterion | Short evidence |
 |---|---|
