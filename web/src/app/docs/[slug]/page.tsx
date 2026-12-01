@@ -5,12 +5,14 @@ import { notFound } from "next/navigation";
 import { Markdown } from "@/components/docs/Markdown";
 import { Contracts } from "@/components/docs/Contracts";
 import { Risks } from "@/components/docs/Risks";
+import { Roadmap } from "@/components/docs/Roadmap";
 
 const DOCS = [
   { slug: "paper", label: "Technical paper", file: "TECHNICAL_PAPER.md" },
   { slug: "glossary", label: "Glossary", file: "GLOSSARY.md" },
   { slug: "contracts", label: "Contracts" },
   { slug: "risks", label: "Risks" },
+  { slug: "roadmap", label: "What's next", file: "ROADMAP.md" },
 ] as const;
 
 export const revalidate = 86400;
@@ -52,7 +54,7 @@ export default async function DocPage({ params }: { params: Promise<{ slug: stri
         </ul>
       </nav>
       <article className="min-w-0 lg:col-span-9">
-        {"file" in doc ? <Markdown source={readDoc(doc.file)} /> : slug === "contracts" ? <Contracts /> : <Risks />}
+        {slug === "roadmap" ? <Roadmap source={readDoc("ROADMAP.md")} /> : "file" in doc ? <Markdown source={readDoc(doc.file)} /> : slug === "contracts" ? <Contracts /> : <Risks />}
       </article>
     </div>
   );

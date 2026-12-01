@@ -118,6 +118,10 @@ input[type="range"].tack:hover::-moz-range-thumb { transform: scale(1.18); }
 .prose-virar .katex-display { overflow-x: auto; overflow-y: hidden; padding: 4px 0; }
 .prose-virar .katex { color: var(--text-primary); }
 
+/* reveal on scroll (components/docs/Reveal.tsx): only below-the-fold items are hidden, after mount */
+.reveal { transition: opacity 600ms var(--ease-standard), transform 600ms var(--ease-standard); }
+.reveal[data-reveal="hidden"] { opacity: 0; transform: translateY(14px); }
+
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { transition-duration: 0ms !important; animation: none !important; scroll-behavior: auto !important; }
   /* ticker becomes a static row: one copy, scrollable by hand */

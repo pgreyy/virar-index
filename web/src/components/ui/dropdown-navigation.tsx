@@ -19,6 +19,8 @@ export type NavItem = {
   label: string;
   href: string;
   subMenus?: { title: string; items: NavSubItem[] }[];
+  /** open the menu from the item's right edge (for items near the right of the bar) */
+  alignRight?: boolean;
 };
 
 export function DropdownNavigation({ navItems, activeId, className }: { navItems: NavItem[]; activeId?: number | null; className?: string }) {
@@ -72,14 +74,14 @@ export function DropdownNavigation({ navItems, activeId, className }: { navItems
 
               <AnimatePresence>
                 {open && (
-                  <div className="absolute left-0 top-full z-50 w-auto pt-2" id={menuId}>
+                  <div className={cn("absolute top-full z-50 w-auto pt-2", navItem.alignRight ? "right-0" : "left-0")} id={menuId}>
                     <motion.div
-                      className="w-max border border-border bg-popover p-4"
+                      className={cn("w-max border border-border bg-popover p-4", navItem.alignRight && "max-w-[calc(100vw-7rem)]")}
                       style={{ borderRadius: 16, boxShadow: "var(--shadow-popover)" }}
                       layoutId={`${uid}-menu`}
                       {...MENU_MOTION}
                     >
-                      <div className="flex w-fit shrink-0 space-x-9 overflow-hidden">
+                      <div className="flex w-fit shrink-0 flex-wrap gap-x-9 gap-y-6 overflow-hidden">
                         {navItem.subMenus!.map((sub) => (
                           <motion.div layout className="w-full" key={sub.title}>
                             <h3 className="mb-4 text-sm font-medium capitalize text-muted-foreground">{sub.title}</h3>

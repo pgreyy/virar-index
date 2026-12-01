@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { Button } from "@/components/ui/button";
 // Batch 5 wires these panels. Until then they show the layout with a disabled input and no output.
 export function ComposerPanels() {
@@ -18,7 +19,8 @@ export function ComposerPanels() {
           <Button variant="primary" disabled>Compile spec</Button>
         </div>
         <div className="num rounded-[3px] border border-dashed border-line-subtle bg-canvas p-4 text-xs text-muted">
-          Coming in the next release. Specs will be checked against the same guardrails as the live indexes before any backtest runs.
+          Coming in the next release. Specs will be checked against the same guardrails as the live indexes before any backtest runs.{" "}
+          <Link href="/docs/roadmap#composer" className="text-accent underline underline-offset-2 hover:no-underline">Read about Composer on the roadmap →</Link>
         </div>
       </div>
       <div className="num space-y-3 rounded-[4px] border border-line-strong bg-surface p-6 text-xs">

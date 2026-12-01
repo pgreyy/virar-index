@@ -16,6 +16,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
     doc("/docs/glossary", 0.6),
     doc("/docs/contracts", 0.7),
     doc("/docs/risks", 0.7),
+    doc("/docs/roadmap", 0.6),
     doc("/whitepaper.pdf", 0.8),
     doc("/llms.txt", 0.6),
   ];

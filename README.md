@@ -7,7 +7,7 @@
 
 **Virar Index runs six onchain indexes on Base that pair Coinbase tokenized stocks with ETH, cbBTC or USDC. Each stock holds its position while it beats its rival and rotates into the rival when it does not.**
 
-[Live app](https://virar.greyy.cc) · [Whitepaper (PDF)](docs/Virar_Whitepaper.pdf) · [Technical paper](docs/TECHNICAL_PAPER.md) · [Contracts](#live-on-base-mainnet) · [Demo video](#demo-video)
+[Live app](https://virar.greyy.cc) · [Whitepaper (PDF)](docs/Virar_Whitepaper.pdf) · [Technical paper](docs/TECHNICAL_PAPER.md) · [Contracts](#live-on-base-mainnet) · [What's next](docs/ROADMAP.md) · [Demo video](#demo-video)
 
 <!-- demo-video: replace the #demo-video link above with the video URL -->
 
@@ -194,6 +194,18 @@ The skill uses three public endpoints, which any agent or wallet can call direct
 - Aave V3 USDC yield on idle cash goes 100% to holders.
 - Exit and off-hours fees (0.10% and 0.50%) stay in the vault for the remaining holders.
 - Every index shares one vault, so opposite trades net before they reach a DEX. Each added index makes the existing ones cheaper to run.
+
+## Roadmap
+
+Five features that turn Virar from a set of indexes into a platform. Details in [docs/ROADMAP.md](docs/ROADMAP.md).
+
+| | Feature | In one line | Status |
+|---|---|---|---|
+| 01 | **Composer** | Describe a strategy in plain words, get a tested index | Designing |
+| 02 | **Index of indexes** | One share that holds the whole Virar family | Designing |
+| 03 | **Virar as collateral** | Borrow against your index shares | Exploring |
+| 04 | **Flip receipts** | A shareable card every time a slot turns | Next up |
+| 05 | **Open signal feed** | Every decision, public and verifiable | Next up |
 
 ## Repo map
 

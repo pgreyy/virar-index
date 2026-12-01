@@ -2,7 +2,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
-import { BookOpen, FileCode2, FileText, Grid3x3, LayoutList, Library, Radar, ScrollText, ShieldAlert } from "lucide-react";
+import { BookOpen, Compass, FileCode2, FileText, Grid3x3, LayoutList, Library, Radar, ScrollText, ShieldAlert } from "lucide-react";
 import { Lockup } from "@/components/Logo";
 import { Button } from "@/components/ui/button";
 import { DropdownNavigation, type NavItem } from "@/components/ui/dropdown-navigation";
@@ -29,7 +29,7 @@ export const NAV_ITEMS: NavItem[] = [
   { id: 4, label: "Portfolio", href: "/portfolio" },
   { id: 5, label: "Deposit", href: "/deposit" },
   {
-    id: 6, label: "Docs", href: "/docs/paper",
+    id: 6, label: "Docs", href: "/docs/paper", alignRight: true,
     subMenus: [
       { title: "Read", items: [
         { label: "Whitepaper (PDF)", description: "Virar in three pages", icon: FileText, href: "/whitepaper.pdf" },
@@ -40,15 +40,20 @@ export const NAV_ITEMS: NavItem[] = [
         { label: "Contracts", description: "Addresses and verification", icon: FileCode2, href: "/docs/contracts" },
         { label: "Risks", description: "Read before depositing", icon: ShieldAlert, href: "/docs/risks" },
       ] },
+      { title: "Coming soon", items: [
+        { label: "What's next", description: "Composer, index of indexes, and more", icon: Compass, href: "/docs/roadmap" },
+      ] },
     ],
   },
 ];
 // the mobile sheet lists the top-level pages
+/** The Docs menu's items (all columns), listed under "Docs" in the mobile menu. */
+const DOCS_LINKS = (NAV_ITEMS.find((n) => n.label === "Docs")?.subMenus ?? []).flatMap((s) => s.items.map((i) => ({ href: i.href, label: i.label })));
 export const NAV = NAV_ITEMS.map((n) => ({ href: n.href.startsWith("/docs") ? "/docs" : n.href, label: n.label }));
 
 /** Below 768px: a full-height sheet that slides down (250 ms). Closes on item tap, Esc or a tap outside the items;
  *  focus is trapped while it is open and returns to the menu button after. */
-function MenuSheet({ open, onClose, active }: { open: boolean; onClose: () => void; active: (h: string) => boolean }) {
+function MenuSheet({ open, onClose, active, path }: { open: boolean; onClose: () => void; active: (h: string) => boolean; path: string }) {
   const panel = useRef<HTMLDivElement>(null);
   const { state } = useLiveState();
   const { theme, setTheme } = useTheme();
@@ -84,6 +89,14 @@ function MenuSheet({ open, onClose, active }: { open: boolean; onClose: () => vo
             {n.label}
           </Link>
         ))}
+        <div className="mt-2 border-l border-line-subtle pl-4" aria-label="Docs">
+          {DOCS_LINKS.map((d) => (
+            <Link key={d.href} href={d.href} onClick={onClose} aria-current={path === d.href ? "page" : undefined}
+              className={`block py-1.5 text-sm ${path === d.href ? "font-semibold text-accent" : "text-ink2"}`}>
+              {d.label}
+            </Link>
+          ))}
+        </div>
       </nav>
       <div className="flex-1" onClick={onClose} aria-hidden="true" />
       <div className="num space-y-4 border-t border-line-subtle pt-6 text-xs" onClick={(e) => e.stopPropagation()}>
@@ -128,7 +141,7 @@ export function Header() {
           </div>
         </div>
       </header>
-      <MenuSheet open={open} onClose={close} active={active} />
+      <MenuSheet open={open} onClose={close} active={active} path={path} />
     </>
   );
 }
