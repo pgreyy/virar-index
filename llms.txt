@@ -1,0 +1,62 @@
+# Virar Index
+
+> Six onchain indexes on Base that pair Coinbase tokenized stocks with ETH, cbBTC or USDC. Each stock holds its position while it beats its rival and rotates into the rival when it does not. Live on Base mainnet.
+
+Track: Programmable Stock Markets, Base.
+Live app: https://virar.greyy.cc
+Status: live on Base mainnet (chain id 8453) from block 64302774. Unaudited. Deposits capped at 10k to 15k USD per index, 400k USD in total.
+
+## Key claims (each with its evidence)
+
+- Every stock picks its strongest rival daily by dual momentum: ETH and BTC are scored against USD over three horizons; USDC is fixed at 0, so cash wins only when both trend down. Evidence: engine/backtest/sim.ts (choosePartners), engine/backtest/partners.test.ts (tie-break rule), docs/TECHNICAL_PAPER.md section 5.
+- Each slot's stock share is set by votes on the stock/rival ratio over 21/63/252 sessions (Steady) or 63/126/252 (High Octane): score +3, +1, -1, -3 maps to 100, 67, 33, 0 percent stock. Evidence: engine/backtest/config.ts, docs/TECHNICAL_PAPER.md section 4.
+- Slots are sized by equal risk contribution with a volatility target of 20 percent (Steady) or 40 percent (High Octane); the excess goes to USDC, never leveraged. Evidence: engine/backtest/sim.ts, docs/TECHNICAL_PAPER.md section 6.
+- One shared vault nets the trades of all six indexes before routing; each swap is checked against Chainlink (150 bps basis band, Chainlink-derived minimum output, at most 10k USD, USDC on one side, whitelisted router). Evidence: contracts/src/VirarRebalancer.sol, docs/TECHNICAL_PAPER.md sections 8 and 11.
+- 14 invariants are enforced onchain; violating actions revert. Evidence: docs/TECHNICAL_PAPER.md section 11, contracts/src, contracts/test.
+- Backtested, not a promise: out of sample (2023-01 to 2026-11, 50k USD fund, measured US-hours trading costs) Flagship Steady with dynamic partners returned 26.8 percent a year, Sharpe 1.37, max drawdown -16.9 percent; equal-weight hold of the 8 stocks: 48.7 percent, Sharpe 1.23, max drawdown -36.0 percent; hold ETH: 8.7 percent, Sharpe 0.44, max drawdown -67.6 percent. Evidence: engine/backtest/results.json, docs/TECHNICAL_PAPER.md section 12.3.
+- Every deploy, keeper, sweep and web-app transaction carries the ERC-8021 Builder Code suffix. Evidence: engine/src/builderCode.ts, web/src/lib/wagmi.ts, tx 0x98bfd5b1976797b7d4bcb19d3048f3a3921a82114fb13c3edcda31d7f0b48052 (calldata is the suffix).
+- Business model: 0.50 percent a year management fee, no token, Aave V3 USDC yield to holders, exit and off-hours fees stay in the vault.
+
+## Contracts on Base mainnet (all verified on Sourcify, exact match)
+
+- VirarStrategyRegistry: https://base.blockscout.com/address/0x278d1E6f4bbDd47F60EB05f3ed5C5F20b9Be439B
+- VirarSignalOracle: https://base.blockscout.com/address/0x547bB8dB77956C6Ff93Ce575b243a4a82A9aF105
+- VirarFeeModule: https://base.blockscout.com/address/0x01d5f6DE4f3bc81ea3307316b85e153d82890a34
+- VirarVault: https://base.blockscout.com/address/0x7573D193B34189F002fa85D41e0Fdf6e191e7764
+- VirarRebalancer: https://base.blockscout.com/address/0x00cf7B2965D6f47eC1c3F22A4510fa1cc0707cA0
+- VirarYieldAdapter: https://base.blockscout.com/address/0x2B763d630A141c83CE9E00dd4C3567e89f03F67c
+- Share, Virar Flagship (Steady, dynamic partners): https://base.blockscout.com/address/0x10298e7D86e89E9D1ad4Fd889cbbA9814c33B479
+- Share, AI vs ETH (Steady): https://base.blockscout.com/address/0x18646a41130f100673120e5242AD9e92932Ed043
+- Share, Saylor Trade (Steady): https://base.blockscout.com/address/0x63d01632C2c8FE772ad62708DBD52F97095e5733
+- Share, Defensive (Steady): https://base.blockscout.com/address/0x66c36115a6113c047D190162EC8194c4ae392860
+- Share, AI vs ETH (High Octane): https://base.blockscout.com/address/0x5E858080cDE2d943501cBd7c2c1F71B048E850D7
+- Share, Saylor Trade (High Octane): https://base.blockscout.com/address/0x6f41f9E8C2f7a528211040ACD354E1E9b79ccA09
+
+## Transactions
+
+- Smoke test deposit, 20 USDC into Defensive: https://base.blockscout.com/tx/0x99ddc7ffc7e647757f7de53daab538931e438d7c10e41f383346da759d89c73f
+- First live rebalance (netted batch, AAPL buy of 4.05 USDC at 1.2 bps vs Chainlink): https://base.blockscout.com/tx/0x6f4e9f4bc1f09a40433d33349bbdd4ea2d94f2ec590172df6f542b96fcfd6000
+- Sweep of leftover USDC to the admin wallet: https://base.blockscout.com/tx/0xb4b75d9862ac747d378a9d4389d1bab4957294be7a4cfcc6cdbc0edc39e283cd
+- Sweep of leftover ETH to the admin wallet: https://base.blockscout.com/tx/0x98bfd5b1976797b7d4bcb19d3048f3a3921a82114fb13c3edcda31d7f0b48052
+
+## Live data endpoints
+
+- https://virar.greyy.cc/api/state : protocol state (indexes, NAV per share, TVL, caps, slots with votes, rival scores, Aave APY)
+- https://virar.greyy.cc/api/rebalances : rebalance log from Rebalancer events
+- https://virar.greyy.cc/api/snapshots : daily NAV and TVL snapshots since launch
+
+## Files
+
+- README.md : overview, criteria map, contracts, maths, results, limits
+- docs/JUDGES.md : one paragraph per judging criterion with evidence
+- docs/TECHNICAL_PAPER.md : full method, formulas, parameters, invariants, backtest
+- docs/GLOSSARY.md : every term in one line
+- deployments/base.json, deployments/config.base.json : addresses and full configuration
+- contracts/src, contracts/test : Solidity contracts and Foundry tests
+- engine/backtest, engine/keeper : signal engine, backtest, keepers
+- web/ : the live app
+- SECURITY.md : unaudited status, scope, private reporting
+
+## Limits
+
+Unaudited contracts. Coinbase tokenized stocks are tracking certificates issued by Coinbase, not shares. Not available to US persons (US IP block plus a self-attestation before the first deposit). One admin wallet owns the contracts; one keeper wallet posts targets and rebalances. Instant redemptions are limited to idle USDC; larger ones queue for free. Backtests are not a promise.
