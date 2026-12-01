@@ -25,15 +25,15 @@ export function WalletButton() {
   }, []);
 
   const size = "sm" as const;
-  if (!mounted) return <Button variant="primary" size={size} className="md:h-9 md:px-4 md:text-xs">Connect Base</Button>;
+  if (!mounted) return <Button variant="primary" size={size} className="lg:h-9 lg:px-4 lg:text-xs">Connect Base</Button>;
 
   if (isConnected && chainId !== base.id) {
-    return <Button variant="warn" size={size} className="md:h-9 md:px-4 md:text-xs" onClick={() => switchChain({ chainId: base.id })}>Switch to Base</Button>;
+    return <Button variant="warn" size={size} className="lg:h-9 lg:px-4 lg:text-xs" onClick={() => switchChain({ chainId: base.id })}>Switch to Base</Button>;
   }
 
   return (
     <div className="relative" ref={ref}>
-      <Button variant="primary" size={size} className="md:h-9 md:px-4 md:text-xs" onClick={() => setOpen((o) => !o)} aria-haspopup="menu" aria-expanded={open}>
+      <Button variant="primary" size={size} className="lg:h-9 lg:px-4 lg:text-xs" onClick={() => setOpen((o) => !o)} aria-haspopup="menu" aria-expanded={open}>
         {isConnected && address ? short(address) : isPending ? "Connecting…" : "Connect Base"}
       </Button>
       <MenuPanel open={open} align="right" className="w-64">

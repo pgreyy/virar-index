@@ -51,7 +51,7 @@ export const NAV_ITEMS: NavItem[] = [
 const DOCS_LINKS = (NAV_ITEMS.find((n) => n.label === "Docs")?.subMenus ?? []).flatMap((s) => s.items.map((i) => ({ href: i.href, label: i.label })));
 export const NAV = NAV_ITEMS.map((n) => ({ href: n.href.startsWith("/docs") ? "/docs" : n.href, label: n.label }));
 
-/** Below 768px: a full-height sheet that slides down (250 ms). Closes on item tap, Esc or a tap outside the items;
+/** Below 1024px: a full-height sheet that slides down (250 ms). Closes on item tap, Esc or a tap outside the items;
  *  focus is trapped while it is open and returns to the menu button after. */
 function MenuSheet({ open, onClose, active, path }: { open: boolean; onClose: () => void; active: (h: string) => boolean; path: string }) {
   const panel = useRef<HTMLDivElement>(null);
@@ -80,7 +80,7 @@ function MenuSheet({ open, onClose, active, path }: { open: boolean; onClose: ()
   return (
     <div id="mobile-menu" role="dialog" aria-modal="true" aria-label="Menu" aria-hidden={!open} ref={panel}
       onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}
-      className={`fixed inset-0 z-40 flex flex-col bg-canvas px-6 pb-10 pt-24 md:hidden ${open ? "translate-y-0" : "pointer-events-none -translate-y-full"}`}
+      className={`fixed inset-0 z-40 flex flex-col bg-canvas px-6 pb-10 pt-24 lg:hidden ${open ? "translate-y-0" : "pointer-events-none -translate-y-full"}`}
       style={{ transition: "transform 250ms var(--ease-standard)", visibility: open ? "visible" : "hidden" }}>
       <nav aria-label="Main" className="flex flex-col gap-1" onClick={(e) => e.stopPropagation()}>
         {NAV.map((n) => (
@@ -124,14 +124,14 @@ export function Header() {
       <header className="relative z-50 border-b border-line-subtle backdrop-blur-md" style={{ background: "color-mix(in srgb, var(--bg-surface) 90%, transparent)" }}>
         <div className="mx-auto flex h-16 max-w-page items-center justify-between gap-4 px-4 sm:px-6">
           <Link href="/" className="flex shrink-0 items-center" aria-label="Virar Index home">
-            <Lockup height={32} className="h-7 w-auto md:h-8" />
+            <Lockup height={32} className="h-7 w-auto lg:h-8" />
           </Link>
-          <DropdownNavigation navItems={NAV_ITEMS} className="hidden min-w-0 md:block"
+          <DropdownNavigation navItems={NAV_ITEMS} className="hidden min-w-0 lg:block"
             activeId={NAV_ITEMS.find((n) => active(n.href.startsWith("/docs") ? "/docs" : n.href))?.id ?? null} />
           <div className="flex shrink-0 items-center gap-2">
             <WalletButton />
             <Button ref={button} variant="outline" onClick={() => setOpen((o) => !o)} aria-expanded={open} aria-controls="mobile-menu" aria-label={open ? "Close menu" : "Open menu"}
-              className="h-9 w-9 px-0 text-ink md:hidden">
+              className="h-9 w-9 px-0 text-ink lg:hidden">
               <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">
                 {open
                   ? <path d="M3 3L13 13M13 3L3 13" stroke="currentColor" strokeWidth="1.6" />
