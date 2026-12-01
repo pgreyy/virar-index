@@ -20,11 +20,11 @@ export type SculptureTheme = {
 };
 // dark: the studio look on #0B0F14
 export const DARK_MATERIALS: SculptureTheme = {
-  parts: [0xc9ced6, 0xc9ced6, 0x9aa3af, 0xc9ced6], ambient: { color: 0xffffff, intensity: 0.08 }, key: 2.4, flash: 1.4, rim: 0.9, contactShadow: 0,
+  parts: [0xc9ced6, 0xc9ced6, 0x5b8def, 0xc9ced6], ambient: { color: 0xffffff, intensity: 0.08 }, key: 2.4, flash: 1.4, rim: 0.9, contactShadow: 0,
 };
 // light "gallery": dark graphite on #EEF0F3, softer key, low warm ambient, soft contact shadow
 export const LIGHT_MATERIALS: SculptureTheme = {
-  parts: [0x5f6b7d, 0x3a4150, 0x232a36, 0x5f6b7d], ambient: { color: 0xfff1e2, intensity: 0.35 }, key: 1.5, flash: 0.7, rim: 0.4, contactShadow: 0.22,
+  parts: [0x5f6b7d, 0x3a4150, 0x0052ff, 0x5f6b7d], ambient: { color: 0xfff1e2, intensity: 0.35 }, key: 1.5, flash: 0.7, rim: 0.4, contactShadow: 0.22,
 };
 export const materialsFor = (theme: string | undefined) => (theme === "light" ? LIGHT_MATERIALS : DARK_MATERIALS);
 
@@ -68,7 +68,8 @@ export function buildSculpture(THREE: Three, SVGLoader: Loader, host: HTMLElemen
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 44 44">${[LOGO_PATHS.pennant, LOGO_PATHS.leftSail, LOGO_PATHS.rightSail, LOGO_PATHS.hull]
     .map((d) => `<path d="${d}"/>`).join("")}</svg>`;
   const data = new SVGLoader().parse(svg);
-  const mats = mat.parts.map((c) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.55, metalness: 0.1 }));
+  // the right sail (part 2) is brand blue with a slightly glossier finish; the other parts keep the matte finish
+  const mats = mat.parts.map((c, i) => new THREE.MeshStandardMaterial({ color: c, roughness: i === 2 ? 0.35 : 0.55, metalness: i === 2 ? 0.15 : 0.1 }));
   const mark = new THREE.Group();
   const geos: InstanceType<Three["ExtrudeGeometry"]>[] = [];
   data.paths.forEach((p, i) => {

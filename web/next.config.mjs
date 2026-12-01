@@ -8,7 +8,7 @@ const nextConfig = {
   outputFileTracingRoot: path.resolve(here, ".."),
   experimental: { externalDir: true },
   // the docs pages read ../docs/*.md at render time
-  outputFileTracingIncludes: { "/docs/[slug]": ["../docs/*.md"] },
+  outputFileTracingIncludes: { "/docs/[slug]": ["../docs/*.md"], "/whitepaper.pdf": ["../docs/*.pdf"] },
   webpack(config, { isServer, webpack }) {
     if (isServer) {
       // engine modules build path strings with new URL(".", import.meta.url); they are not asset imports

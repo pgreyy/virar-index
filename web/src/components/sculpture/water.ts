@@ -9,8 +9,8 @@ export type Impact = { x: number; z: number; t0: number; amp: number }; // t0 in
 const MAX_IMPACTS = 8;
 
 export const WATER_COLORS = {
-  dark: { crest: 0xa9bfe6, trough: 0x3d5578, additive: true },
-  light: { crest: 0x5f6b7d, trough: 0xb4c0d0, additive: false },
+  dark: { crest: 0xd2e0fa, trough: 0x5f7fb3, additive: true, size: 2.8, alpha: 0.8 },
+  light: { crest: 0x5f6b7d, trough: 0xb4c0d0, additive: false, size: 2.2, alpha: 0.45 },
 };
 
 export function buildWater(THREE: Three, scene: InstanceType<Three["Scene"]>, opts: { count: number; theme: "dark" | "light"; pixelRatio: number }) {
@@ -43,7 +43,8 @@ export function buildWater(THREE: Three, scene: InstanceType<Three["Scene"]>, op
       uImpacts: { value: impacts },
       uCrest: { value: new THREE.Color(c.crest) },
       uTrough: { value: new THREE.Color(c.trough) },
-      uSize: { value: 2.2 * opts.pixelRatio },
+      uSize: { value: c.size * opts.pixelRatio },
+      uBaseAlpha: { value: c.alpha },
       uHazeNear: { value: 60 },
       uHazeFar: { value: 520 },
     },
@@ -82,6 +83,7 @@ export function buildWater(THREE: Three, scene: InstanceType<Three["Scene"]>, op
       uniform vec3 uTrough;
       uniform float uHazeNear;
       uniform float uHazeFar;
+      uniform float uBaseAlpha;
       varying float vLift;
       varying float vDepth;
       void main() {
@@ -91,7 +93,7 @@ export function buildWater(THREE: Three, scene: InstanceType<Three["Scene"]>, op
         float glow = clamp(0.35 + vLift * 0.7, 0.0, 1.0);
         vec3 col = mix(uTrough, uCrest, glow);
         float haze = 1.0 - smoothstep(uHazeNear, uHazeFar, vDepth);
-        gl_FragColor = vec4(col, soft * haze * (0.45 + 0.55 * glow));
+        gl_FragColor = vec4(col, soft * haze * (uBaseAlpha + (1.0 - uBaseAlpha) * glow));
       }
     `,
   });

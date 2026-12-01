@@ -44,6 +44,9 @@ Status: live on Base mainnet (chain id 8453) from block 64302774. Unaudited. Dep
 - https://virar.greyy.cc/api/state : protocol state (indexes, NAV per share, TVL, caps, slots with votes, rival scores, Aave APY)
 - https://virar.greyy.cc/api/rebalances : rebalance log from Rebalancer events
 - https://virar.greyy.cc/api/snapshots : daily NAV and TVL snapshots since launch
+- https://virar.greyy.cc/api/tx?action=deposit|redeem|requestRedeem|claim&index=<id>&amount=<usdc>&address=<0x> : prepared transactions (approve when needed, Builder Code appended, plain-English summary); nothing is signed or sent
+- https://virar.greyy.cc/api/portfolio?address=<0x> : positions, P/L, look-through, pending requests, claimable USDC, activity
+- skills/virar : Bankr skill (SKILL.md, references/contracts.md, references/examples.md)
 
 ## Files
 

@@ -7,7 +7,7 @@
 
 **Virar Index runs six onchain indexes on Base that pair Coinbase tokenized stocks with ETH, cbBTC or USDC. Each stock holds its position while it beats its rival and rotates into the rival when it does not.**
 
-[Live app](https://virar.greyy.cc) · [Whitepaper](https://virar.greyy.cc/docs/paper) · [Technical paper](docs/TECHNICAL_PAPER.md) · [Contracts](#live-on-base-mainnet) · [Demo video](#demo-video)
+[Live app](https://virar.greyy.cc) · [Whitepaper (PDF)](docs/Virar_Whitepaper.pdf) · [Technical paper](docs/TECHNICAL_PAPER.md) · [Contracts](#live-on-base-mainnet) · [Demo video](#demo-video)
 
 <!-- demo-video: replace the #demo-video link above with the video URL -->
 
@@ -171,6 +171,22 @@ Live NAV per share since 30 Nov 2026 is charted on the [Overview page](https://v
 - **Instant liquidity.** Instant redemptions are paid from idle USDC; larger ones queue for free.
 - **Not available to US persons.** The app blocks deposits from US IP addresses and asks every wallet to confirm it is not a US person before its first deposit.
 - **Operator keys.** One admin wallet owns the contracts, and one keeper wallet posts targets and runs rebalances.
+
+## Use Virar from Bankr · the crew
+
+Virar ships a Bankr skill in [skills/virar](skills/virar). It answers "what's Virar doing / what flipped today", explains any slot, reports a wallet's portfolio, and prepares deposits, redemptions and claims. It always shows the summary and asks for confirmation before it submits each step through the user's Bankr wallet. Install it in Bankr with:
+
+```
+install the virar skill from https://github.com/pgreyy/virar-index/tree/main/skills/virar
+```
+
+The skill uses three public endpoints, which any agent or wallet can call directly:
+
+| Endpoint | Returns |
+|---|---|
+| `GET https://virar.greyy.cc/api/state` | Live state of every index, slot, rival score and the trading window |
+| `GET https://virar.greyy.cc/api/tx?action=deposit\|redeem\|requestRedeem\|claim&index=<id>&amount=<usdc>&address=<0x>` | Prepared calls `{chainId, steps:[{to, data, value, description}]}` with the approval when needed, the ERC-8021 Builder Code already appended, and a plain-English summary (amount, fee, instant or queued, cap left). Nothing is signed or sent |
+| `GET https://virar.greyy.cc/api/portfolio?address=<0x>` | Positions, P/L, look-through holdings, pending requests, claimable USDC and activity |
 
 ## Business model · the fare
 

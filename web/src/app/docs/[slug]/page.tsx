@@ -36,6 +36,11 @@ export default async function DocPage({ params }: { params: Promise<{ slug: stri
       <nav className="lg:col-span-3" aria-label="Docs">
         <div className="t-label mb-3">Docs</div>
         <ul className="num flex gap-1 overflow-x-auto text-sm lg:sticky lg:top-28 lg:block lg:space-y-1">
+          <li className="shrink-0">
+            <a href="/whitepaper.pdf" target="_blank" rel="noreferrer" className="block whitespace-nowrap rounded-[3px] px-3 py-2 text-ink2 hover:text-ink">
+              Whitepaper (PDF) ↗
+            </a>
+          </li>
           {DOCS.map((d) => (
             <li key={d.slug} className="shrink-0">
               <Link href={`/docs/${d.slug}`} aria-current={d.slug === slug ? "page" : undefined}

@@ -2,7 +2,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
-import { BookOpen, FileCode2, Grid3x3, LayoutList, Library, Radar, ScrollText, ShieldAlert } from "lucide-react";
+import { BookOpen, FileCode2, FileText, Grid3x3, LayoutList, Library, Radar, ScrollText, ShieldAlert } from "lucide-react";
 import { Lockup } from "@/components/Logo";
 import { Button } from "@/components/ui/button";
 import { DropdownNavigation, type NavItem } from "@/components/ui/dropdown-navigation";
@@ -32,6 +32,7 @@ export const NAV_ITEMS: NavItem[] = [
     id: 6, label: "Docs", href: "/docs/paper",
     subMenus: [
       { title: "Read", items: [
+        { label: "Whitepaper (PDF)", description: "Virar in three pages", icon: FileText, href: "/whitepaper.pdf" },
         { label: "Technical paper", description: "Method, formulas, backtest", icon: BookOpen, href: "/docs/paper" },
         { label: "Glossary", description: "Every term in one line", icon: Library, href: "/docs/glossary" },
       ] },
