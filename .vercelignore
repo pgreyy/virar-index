@@ -1,0 +1,15 @@
+# Vercel uploads only what the web app needs: web/, engine/ (signal code), docs/, deployments/.
+/*
+!/web
+!/engine
+!/docs
+!/deployments
+.env
+.env.*
+_private
+node_modules
+/web/.next
+/web/.vercel
+/engine/keeper/out
+/web/design/prototype.html
+/docs/DESIGN_HANDOFF.md

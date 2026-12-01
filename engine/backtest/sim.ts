@@ -30,7 +30,14 @@ export interface SimResult {
   lastTradeDate: string;
   tradedDaily: number[]; // one-sided traded notional / NAV, per day
   costDaily: number[]; // cost / NAV, per day
-  final: { slot: string; label: string; partner: Numeraire; score: number; share: number; weight: number }[];
+  final: {
+    slot: string; label: string; partner: Numeraire; score: number; share: number; weight: number;
+    riskShare: number; // share of the index's risk from this slot at the final weights (ERC contribution)
+    pendingScore: number | null; // raw score waiting for confirmation, if any
+    pendingDays: number; // sessions until that score could act (confirmation and cooldown), 0 if none
+    partnerSince: string; // date the current partner was set
+  }[];
+  partnerSwitchLog: { date: string; stock: Ticker; from: Numeraire; to: Numeraire }[];
   bufferFinal: number;
 }
 
@@ -138,6 +145,8 @@ export function simulate(spec: StrategySpec, m: Market, P: Params, costFn: CostF
   const partnerCount = new Array(n).fill(0);
   let partnerSwitches = 0;
   const partnerSwitchDates: string[] = [];
+  const partnerSwitchLog: { date: string; stock: Ticker; from: Numeraire; to: Numeraire }[] = [];
+  const partnerSinceIdx: number[] = new Array(n).fill(start);
 
   // EWMA mean and covariance of daily asset returns (stocks, ETH, BTC)
   const k = ASSETS.length;
@@ -294,6 +303,8 @@ export function simulate(spec: StrategySpec, m: Market, P: Params, costFn: CostF
       shares[i] = sh; active[i] = sc; pending[i] = null; pendingCount[i] = 0; lastChange[i] = t;
       partnerSwitches++;
       partnerSwitchDates.push(curDate);
+      partnerSwitchLog.push({ date: curDate, stock: spec.slots[i].stock, from: partner[i], to: nPartner[i] });
+      partnerSinceIdx[i] = t;
     }
     const { nNum, nBuf } = applyNumCaps(nStk, nNum0, buf, nPartner);
     execute(nStk, nNum, nBuf, true, nPartner);
@@ -384,11 +395,21 @@ export function simulate(spec: StrategySpec, m: Market, P: Params, costFn: CostF
   }
 
   const V = total();
+  const wFinal = spec.slots.map((_, i) => (stk[i] + num[i]) / V);
+  const Cf = slotCov(shares);
+  const Cw = wFinal.map((_, i) => wFinal.reduce((a, wj, j) => a + Cf[i][j] * wj, 0));
+  const pvFinal = wFinal.reduce((a, wi, i) => a + wi * Cw[i], 0);
+  const last = T - 1;
   return {
     dates, nav, flips, blocked, blockedReweight, tradedOneSided: traded / 2, costPaid, reweights, tradedDaily, costDaily, lastLegs, lastTradeDate,
     lastPartners, partnerSwitches, partnerSwitchDates,
     final: spec.slots.map((s, i) => ({ slot: slotName({ stock: s.stock, num: partner[i] }), label: pairLabel(s.stock, partner[i], shares[i]),
-      partner: partner[i], score: active[i], share: shares[i], weight: (stk[i] + num[i]) / V })),
+      partner: partner[i], score: active[i], share: shares[i], weight: (stk[i] + num[i]) / V,
+      riskShare: pvFinal > 0 ? (wFinal[i] * Cw[i]) / pvFinal : 0,
+      pendingScore: pending[i],
+      pendingDays: pending[i] === null ? 0 : Math.max(0, P.hysteresisChecks - pendingCount[i], P.cooldownDays - (last - lastChange[i])),
+      partnerSince: m.dates[partnerSinceIdx[i]] })),
+    partnerSwitchLog,
     bufferFinal: buf / V,
   };
 }

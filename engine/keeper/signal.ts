@@ -5,35 +5,15 @@
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { encodeFunctionData, keccak256, toHex } from "viem";
-import { TICKERS } from "../src/addresses.js";
-import { STRATEGIES, VARIANTS } from "../backtest/config.js";
-import { costAt, type Asset, type Curve } from "../backtest/costs.js";
-import { coinbaseCandles, tiingo, type Series } from "../backtest/fetch.js";
-import { simulate, type Market } from "../backtest/sim.js";
+import type { Curve } from "../backtest/costs.js";
+import { liveMarket } from "../src/market.js";
+import { runDeployed } from "./run.js";
 import { oracleAbi } from "../src/virarAbi.js";
 import { C, deployment, flag, pub, send } from "./common.js";
 
 const HERE = new URL(".", import.meta.url).pathname;
 const cfg = JSON.parse(readFileSync(resolve(HERE, "../../deployments/config.base.json"), "utf8"));
 const curves: Record<string, Curve> = JSON.parse(readFileSync(resolve(HERE, "cost-curve.json"), "utf8")).curves;
-
-async function market(): Promise<{ m: Market; digest: string }> {
-  const raw: Record<string, Series> = {};
-  for (const t of TICKERS) raw[t] = await tiingo(t);
-  raw.ETH = await coinbaseCandles("ETH-USD"); // today's candle is in progress; its close is the latest price
-  raw.BTC = await coinbaseCandles("BTC-USD");
-  const dates = raw.NVDA.map((r) => r.date);
-  for (const t of TICKERS) if (raw[t].at(-1)!.date !== dates.at(-1)) throw new Error(`${t} last date ${raw[t].at(-1)!.date} != NVDA ${dates.at(-1)}`);
-  const px = {} as Record<Asset, number[]>;
-  for (const t of TICKERS) { const mp = new Map(raw[t].map((r) => [r.date, r.close])); px[t] = dates.map((d) => mp.get(d)!); }
-  for (const c of ["ETH", "BTC"] as const) {
-    const mp = new Map(raw[c].map((r) => [r.date, r.close]));
-    let last = NaN;
-    px[c] = dates.map((d) => { const v = mp.get(d); if (v != null) last = v; return last; });
-  }
-  const digest = keccak256(toHex(JSON.stringify({ dates, px })));
-  return { m: { dates, px }, digest };
-}
 
 const PARTNER_CODE: Record<string, number> = { USD: 0, ETH: 1, BTC: 2 };
 
@@ -68,7 +48,7 @@ export function buildTargets(legs: number[], partners: string[], s: any) {
 }
 
 async function main() {
-  const { m, digest } = await market();
+  const { m, digest } = await liveMarket();
   const lastDate = m.dates.at(-1)!;
   const today = new Date().toLocaleDateString("en-CA", { timeZone: "America/New_York" });
   if (lastDate !== today && !flag("--allow-stale")) {
@@ -78,11 +58,7 @@ async function main() {
   const report: any[] = [];
   for (const d of deployment.strategies) {
     const s = cfg.strategies[d.id];
-    const spec = STRATEGIES.find((x) => x.id === s.engineStrategy)!;
-    const v = VARIANTS.find((x) => x.id === s.variant)!;
-    const fund = d.tvlCapUsd;
-    const params = { ...v.params, dynamicPartners: !!s.dynamicPartners };
-    const r = simulate(spec, m, params, (a, frac) => frac * costAt(curves[a], frac * fund));
+    const { r } = runDeployed(s, curves, d.tvlCapUsd, m);
     const { weights, partners, partnerWeights } = buildTargets(r.lastLegs, r.lastPartners, s);
     const dataHash = keccak256(toHex(JSON.stringify({ strategy: s.key, variant: s.variant, dynamicPartners: !!s.dynamicPartners, lastDate, digest, sources: ["tiingo adjClose", "coinbase exchange daily candles"] })));
     const [cur, curPartners, , updatedAt] = (await pub.readContract({ address: C.VirarSignalOracle, abi: oracleAbi, functionName: "targets", args: [BigInt(d.id)] })) as any;

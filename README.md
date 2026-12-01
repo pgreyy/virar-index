@@ -10,7 +10,11 @@ Virar Index (short: Virar). Strategies built from Coinbase tokenized stocks on B
   - `npm run fetch`: daily history (Tiingo stocks, Coinbase Exchange ETH and BTC).
   - `npm run liquidity`: lists Base pools per stock (DexScreener) and quotes executable routes (KyberSwap, Velora) against Chainlink.
   - `npm run backtest`: signal engine and backtest of the pre-registered variants; writes `engine/backtest/results.json`.
-- `web/`: app (empty for now).
+- `web/`: Next.js app, live at https://virar.greyy.cc. `npm ci && npm run build` (also run `npm ci` in `engine/`, whose signal code `/api/state` imports).
+  - Overview, Indexes & Partner Board, Deposit & Composer, and Docs (the technical paper and glossary with KaTeX).
+  - `GET /api/state`: live protocol state (onchain reads plus the signal engine, engine part cached 15 minutes). `GET /api/rebalances`: rebalance log from Rebalancer events.
+  - Env: `BASE_RPC_URL`, `TIINGO_API_KEY`, `NEXT_PUBLIC_BUILDER_CODE` (appended to every write as an ERC-8021 suffix). Optional: `LOGS_RPC_URL`, `NEXT_PUBLIC_SHOW_STUDIO` and `NEXT_PUBLIC_SHOW_INTRO` (both default `true`).
+  - Design inputs: `web/design/design-tokens.json` and `web/design/virar-logo.svg`.
 
 Copy `.env.example` to `.env` and fill in `TIINGO_API_KEY`. `BASE_RPC_URL` defaults to the public Base endpoint.
 

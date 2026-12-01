@@ -23,3 +23,14 @@ contracts/broadcast/
 
 # keeper run output
 engine/keeper/out/
+
+# web
+web/.next/
+web/.vercel/
+web/next-env.d.ts
+web/tsconfig.tsbuildinfo
+.vercel/
+
+# design working docs (reference only)
+docs/DESIGN_HANDOFF.md
+web/design/prototype.html

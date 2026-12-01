@@ -1,0 +1,169 @@
+{
+  "$schema": "virar-design-tokens/1.0",
+  "meta": {
+    "brand": "Virar Index",
+    "source": "Virar Brand, Motion & Protocol Prototype (locked 1 Dec 2026)",
+    "defaultPolarity": "dark",
+    "defaultArchetype": "CAPSULE",
+    "defaultFontPair": "ARCHITECTURAL",
+    "notes": "Semantic tokens. Components must reference these CSS variables, never raw hex. Values marked a11y were darkened from the prototype palette to meet WCAG AA 4.5:1 for small text."
+  },
+  "color": {
+    "dark": {
+      "paletteName": "Glacial Salt & Deep Ocean (Ref 1)",
+      "--bg-canvas": "#0B1320",
+      "--bg-surface": "#121E33",
+      "--bg-subtle": "#192946",
+      "--bg-elevated": "#213559",
+      "--border-subtle": "#223659",
+      "--border-strong": "#345080",
+      "--text-primary": "#F2F4F7",
+      "--text-secondary": "#B1BBC8",
+      "--text-muted": "#7C94B8",
+      "--accent-primary": "#5B8DEF",
+      "--accent-secondary": "#2A4D88",
+      "--accent-positive": "#10B981",
+      "--accent-warning": "#F59E0B",
+      "--accent-negative": "#F87171",
+      "--on-accent": "#0B1320",
+      "--grid-line": "#223659",
+      "--capsule-fill-from": "#5B8DEF",
+      "--capsule-fill-to": "#2A4D88",
+      "--capsule-text": "#F2F4F7",
+      "--overlay-backdrop": "rgba(4, 8, 16, 0.6)"
+    },
+    "light": {
+      "paletteName": "Monolith Noir & Base Cobalt (Ref 4)",
+      "--bg-canvas": "#F5F7FA",
+      "--bg-surface": "#FFFFFF",
+      "--bg-subtle": "#ECEFF4",
+      "--bg-elevated": "#FFFFFF",
+      "--border-subtle": "#DFE4EC",
+      "--border-strong": "#C2CBD8",
+      "--text-primary": "#0D1117",
+      "--text-secondary": "#475263",
+      "--text-muted": "#5F6B7D",
+      "--accent-primary": "#0052FF",
+      "--accent-secondary": "#1D4ED8",
+      "--accent-positive": "#047857",
+      "--accent-warning": "#B45309",
+      "--accent-negative": "#B91C1C",
+      "--on-accent": "#FFFFFF",
+      "--grid-line": "#DFE4EC",
+      "--capsule-fill-from": "#0052FF",
+      "--capsule-fill-to": "#1D4ED8",
+      "--capsule-text": "#FFFFFF",
+      "--overlay-backdrop": "rgba(13, 17, 23, 0.45)"
+    },
+    "a11yAdjustments": {
+      "light.--text-muted": { "prototype": "#748092", "shipped": "#5F6B7D", "reason": "4.0:1 to 5.4:1 on white" },
+      "light.--accent-positive": { "prototype": "#059669", "shipped": "#047857", "reason": "3.8:1 to 5.5:1 on white" },
+      "light.--accent-warning": { "prototype": "#D97706", "shipped": "#B45309", "reason": "3.2:1 to 5.0:1 on white" },
+      "dark.--on-accent": { "prototype": "#FFFFFF", "shipped": "#0B1320", "reason": "Text on #5B8DEF buttons: 3.2:1 to 5.8:1" }
+    },
+    "alternatePalettes": {
+      "note": "Kept selectable in the Design & State Studio only. Values identical to prototype PALETTES object.",
+      "available": ["TEAK_REGATTA", "GLACIAL_WAKE", "LIGHTHOUSE_SIGNAL", "MONOLITH_SILVER"],
+      "lockedMapping": { "dark": "GLACIAL_WAKE", "light": "MONOLITH_SILVER" }
+    }
+  },
+  "logo": {
+    "file": "virar-logo.svg",
+    "variableMapping": {
+      "--ink-primary": "var(--text-primary)",
+      "--brand-primary": "var(--accent-primary)",
+      "--brand-accent": "var(--text-muted)"
+    },
+    "sizes": { "header": 28, "headerTile": 36, "intro": 104, "favicon": 32 },
+    "clearSpace": "0.25 x mark width on all sides",
+    "minSize": 16
+  },
+  "typography": {
+    "pairings": {
+      "ARCHITECTURAL": {
+        "display": "'Syne', sans-serif",
+        "body": "'Plus Jakarta Sans', sans-serif",
+        "mono": "'JetBrains Mono', monospace",
+        "placard": "'Space Mono', monospace",
+        "locked": true
+      },
+      "EDITORIAL": { "display": "'Cormorant Garamond', serif", "body": "'Inter', sans-serif", "mono": "'IBM Plex Mono', monospace", "placard": "'IBM Plex Mono', monospace" },
+      "SWISS_QUANT": { "display": "'Space Grotesk', sans-serif", "body": "'Inter', sans-serif", "mono": "'Space Mono', monospace", "placard": "'Space Mono', monospace" }
+    },
+    "weights": { "display": [600, 700, 800], "body": [400, 500, 600, 700], "mono": [400, 500, 600, 700], "placard": [400, 700] },
+    "scale": {
+      "hero-display": { "family": "display", "size": "54px", "mobile": "36px", "lineHeight": 1.06, "weight": 700, "tracking": "-0.02em" },
+      "section-title": { "family": "display", "size": "30px", "mobile": "24px", "lineHeight": 1.15, "weight": 700, "tracking": "-0.01em" },
+      "panel-title": { "family": "display", "size": "16px", "lineHeight": 1.3, "weight": 700 },
+      "capsule-readout": { "family": "display", "size": "36px", "lineHeight": 1, "weight": 800 },
+      "body-lg": { "family": "body", "size": "18px", "mobile": "16px", "lineHeight": 1.6, "weight": 400 },
+      "body": { "family": "body", "size": "14px", "lineHeight": 1.55, "weight": 400 },
+      "kpi-value": { "family": "mono", "size": "20px", "lineHeight": 1.2, "weight": 700, "numeric": "tabular-nums" },
+      "data": { "family": "mono", "size": "12px", "lineHeight": 1.5, "weight": 400, "numeric": "tabular-nums" },
+      "label": { "family": "mono", "size": "10px", "lineHeight": 1.4, "weight": 500, "transform": "uppercase", "tracking": "0.04em" },
+      "eyebrow": { "family": "placard", "size": "11px", "lineHeight": 1.4, "weight": 400, "transform": "uppercase", "tracking": "0.2em" }
+    }
+  },
+  "space": { "0": "0", "1": "4px", "2": "8px", "3": "12px", "4": "16px", "5": "20px", "6": "24px", "8": "32px", "10": "40px", "12": "48px", "14": "56px", "16": "64px" },
+  "radius": { "xs": "2px", "sm": "3px", "md": "4px", "lg": "6px", "pill": "9999px" },
+  "border": { "hairline": "1px", "capsule": "1.5px" },
+  "shadow": {
+    "panel": "none",
+    "popover": "0 12px 32px rgba(0,0,0,0.28)",
+    "capsuleInset": "inset 0 0 24px rgba(0,0,0,0.18)"
+  },
+  "layout": {
+    "maxWidth": "1440px",
+    "gutter": { "mobile": "16px", "desktop": "24px" },
+    "grid": "12 columns",
+    "heroColumns": { "left": 5, "capsule": 3, "simulator": 4 },
+    "statusStripHeight": "32px",
+    "headerHeight": "64px",
+    "archetypeRibbonHeight": "40px",
+    "backgroundGrid": { "cell": "44px", "line": "var(--grid-line)" },
+    "breakpoints": { "sm": "640px", "md": "768px", "lg": "1024px", "xl": "1280px", "2xl": "1536px" }
+  },
+  "component": {
+    "capsule": { "width": "224px", "height": "340px", "padding": "24px", "radius": "pill", "border": "1.5px var(--border-strong)" },
+    "button": { "height": { "sm": "28px", "md": "36px", "lg": "44px" }, "radius": "md", "paddingX": { "sm": "10px", "md": "14px", "lg": "20px" }, "font": "data, 600, uppercase for primary CTAs" },
+    "kpiTile": { "padding": "14px", "radius": "md" },
+    "tableRow": { "height": "44px", "paddingX": "12px" },
+    "drawer": { "width": "448px", "padding": "24px" },
+    "slider": { "track": "4px", "thumb": "16px", "thumbRadius": "2px" }
+  },
+  "motion": {
+    "easing": {
+      "standard": "cubic-bezier(0.22, 1, 0.36, 1)",
+      "linear": "linear",
+      "exit": "cubic-bezier(0.4, 0, 1, 1)"
+    },
+    "duration": {
+      "instant": "120ms",
+      "fast": "150ms",
+      "base": "300ms",
+      "capsuleFill": "750ms",
+      "polarity": "450ms",
+      "introCurtain": "850ms",
+      "introSequence": "2600ms",
+      "introAutoDismiss": "3200ms",
+      "waveSpin": "9s",
+      "beaconPulse": "2.4s"
+    },
+    "reducedMotion": {
+      "introCurtain": "skip entirely",
+      "waveSpin": "static wave, no rotation",
+      "beaconPulse": "static dot",
+      "capsuleFill": "instant",
+      "constellationAutoRotate": "off"
+    }
+  },
+  "z": { "base": 0, "header": 30, "drawerBackdrop": 40, "grain": 45, "drawer": 50, "intro": 50, "toast": 60 },
+  "effects": { "grainOpacity": { "dark": 0.04, "light": 0.025 } },
+  "stateColors": {
+    "LIVE": "--accent-positive",
+    "LOADING": "--accent-primary",
+    "QUEUED": "--accent-warning",
+    "GUARD": "--accent-warning",
+    "STALE": "--accent-negative"
+  }
+}
