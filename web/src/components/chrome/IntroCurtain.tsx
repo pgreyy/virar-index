@@ -11,17 +11,20 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { LogoMark } from "@/components/Logo";
 import { SHOW_INTRO } from "@/components/providers";
 import { buildSculpture, ease, loadThree, materialsFor, rad, sweepLight } from "@/components/sculpture/build";
-import { RIVER_DONE_AT, RiverWordmark } from "./RiverWordmark";
+import { buildWater } from "@/components/sculpture/water";
+import { BASELINE_FRACTION, LETTERS, RIVER_DONE_AT, RiverWordmark, landAt } from "./RiverWordmark";
 
 const HOLD_MS = 1500, LIFT_MS = 600;
 // the wordmark's river landing (RiverWordmark) finishes at RIVER_DONE_AT; the hold starts there
 const LIFT_AT = RIVER_DONE_AT + HOLD_MS;
 const REDUCED_SHOW_MS = 1500;
+const SETTLE_MS = 600; // the sculpture touches the water: the large ring wave starts here
 export const REPLAY_EVENT = "virar:intro";
 
 function Run({ onDone }: { onDone: () => void }) {
   const host = useRef<HTMLDivElement>(null);
   const flat = useRef<HTMLDivElement>(null);
+  const wordBox = useRef<HTMLDivElement>(null);
   const [phase, setPhase] = useState<"in" | "lift">("in");
   const [threeReady, setThreeReady] = useState(false);
   const [reduced] = useState(() => typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
@@ -44,44 +47,66 @@ function Run({ onDone }: { onDone: () => void }) {
     return () => { timers.forEach(clearTimeout); window.removeEventListener("keydown", onKey); };
   }, [reduced, finish]);
 
-  // 3D sculpture, framed exactly where the flat mark sits
+  // 3D scene: the sculpture, framed where the flat mark sits, settling onto a field of glowing points whose surface
+  // carries ring waves from each impact (water.ts). Under reduced motion: one static final frame.
   useEffect(() => {
-    if (reduced) return;
     const el = host.current;
     if (!el) return;
     let alive = true, raf = 0, dispose = () => {};
     const t0 = performance.now();
     loadThree().then(({ THREE, SVGLoader }) => {
       if (!alive) return;
+      const theme = document.documentElement.dataset.theme === "light" ? "light" : "dark";
       let s;
-      try { s = buildSculpture(THREE, SVGLoader, el, materialsFor(document.documentElement.dataset.theme)); } catch { return; } // no WebGL: flat fallback
+      try { s = buildSculpture(THREE, SVGLoader, el, materialsFor(theme)); } catch { return; } // no WebGL: flat fallback
+      const water = buildWater(THREE, s.scene, { count: window.innerWidth < 768 ? 8000 : 25000, theme, pixelRatio: s.renderer.getPixelRatio() });
+      let base = { x: 0, y: 0 };
       const frameTo = () => {
         s.resize();
-        const r = flat.current!.getBoundingClientRect();
         const W = el.clientWidth || 1, H = el.clientHeight || 1;
+        const r = flat.current!.getBoundingClientRect();
         const iconPx = (r.height * 35) / 44; // the mark spans y 5 to 40 of its 44-unit box
-        s.pivot.scale.setScalar(((iconPx / H) * s.visH) / s.iconH);
-        return { x: ((r.left + r.width / 2) / W - 0.5) * s.visW, y: (0.5 - (r.top + r.height * (22.45 / 44)) / H) * s.visH };
+        const scale = ((iconPx / H) * s.visH) / s.iconH;
+        s.pivot.scale.setScalar(scale);
+        const halfH = (s.iconH * scale) / 2;
+        const toX = (sx: number) => (sx / W - 0.5) * s.visW;
+        // the waterline is the wordmark's baseline, so the letters land on the surface
+        const wr = wordBox.current?.querySelector("svg")?.getBoundingClientRect();
+        const lineY = wr ? wr.top + wr.height * BASELINE_FRACTION : r.top + (r.height * 40) / 44;
+        const waterY = (0.5 - lineY / H) * s.visH;
+        water.setLevel(waterY);
+        base = { x: toX(r.left + r.width / 2), y: waterY + halfH * 0.9 }; // hull slightly in the water
+        const impacts = [{ x: base.x, z: 0, t0: SETTLE_MS / 1000, amp: 2.2 }];
+        if (wr) LETTERS.forEach((l, i) => impacts.push({ x: toX(wr.left + ((l.cx - 56) / 183.4) * wr.width), z: 0, t0: landAt(i) / 1000, amp: 0.75 }));
+        water.setImpacts(impacts);
       };
-      let base = frameTo();
-      const onResize = () => { base = frameTo(); };
+      frameTo();
+      const onResize = () => { frameTo(); if (reduced) draw(LIFT_AT); };
       window.addEventListener("resize", onResize);
       const tackOf = (ms: number) => -35 + 70 * ease((ms - 200) / 1200); // one full tack within 0 to 1.4 s
-      const tick = (now: number) => {
-        raf = requestAnimationFrame(tick);
-        const ms = now - t0;
+      const draw = (ms: number) => {
         const rise = ease(ms / 1000);
         const y = tackOf(ms);
         s.pivot.rotation.y = rad(y);
         s.pivot.rotation.x = rad(4 * Math.sin((2 * Math.PI * ms) / 9000));
-        s.pivot.position.set(base.x, base.y - (1 - rise) * 0.12 * s.visH, 0);
+        // settles onto the water, then a small decaying bob
+        const drop = (1 - ease(ms / SETTLE_MS)) * 0.1 * s.visH;
+        const after = (ms - SETTLE_MS) / 1000;
+        const bob = after > 0 ? 0.012 * s.visH * Math.sin(after * 2 * Math.PI * 1.1) * Math.exp(-after * 1.6) : 0;
+        s.pivot.position.set(base.x, base.y + drop - bob, 0);
         sweepLight(s, y / 35, Math.min(1, Math.abs(tackOf(ms + 50) - tackOf(ms - 50)) / 4));
         s.key.intensity *= 0.25 + 0.75 * rise; // rises into the light
+        water.setTime(reduced ? 30 : ms / 1000);
         s.render();
       };
-      raf = requestAnimationFrame(tick);
+      if (reduced) {
+        draw(LIFT_AT);
+      } else {
+        const tick = (now: number) => { raf = requestAnimationFrame(tick); draw(now - t0); };
+        raf = requestAnimationFrame(tick);
+      }
       setThreeReady(true);
-      dispose = () => { cancelAnimationFrame(raf); window.removeEventListener("resize", onResize); s.dispose(); };
+      dispose = () => { cancelAnimationFrame(raf); window.removeEventListener("resize", onResize); water.dispose(); s.dispose(); };
     }).catch(() => { /* three failed to load: flat fallback */ });
     return () => { alive = false; dispose(); };
   }, [reduced]);
@@ -98,7 +123,7 @@ function Run({ onDone }: { onDone: () => void }) {
         <div ref={flat} className="h-[30vh] max-h-[300px] min-h-[160px] shrink-0" style={{ aspectRatio: "1 / 1", opacity: threeReady ? 0 : 1, transition: "opacity 400ms ease" }}>
           <LogoMark size={300} className="h-full w-full" />
         </div>
-        <div className="w-[70vw] max-w-[560px] md:w-[38vw]">
+        <div ref={wordBox} className="relative z-10 w-[70vw] max-w-[560px] md:w-[38vw]">
           <RiverWordmark reduced={reduced} />
         </div>
       </div>

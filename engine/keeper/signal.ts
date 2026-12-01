@@ -6,7 +6,7 @@ import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { encodeFunctionData, keccak256, toHex } from "viem";
 import type { Curve } from "../backtest/costs.js";
-import { liveMarket } from "../src/market.js";
+import { fileCache, liveMarket } from "../src/market.js";
 import { runDeployed } from "./run.js";
 import { oracleAbi } from "../src/virarAbi.js";
 import { C, deployment, flag, pub, send } from "./common.js";
@@ -48,7 +48,9 @@ export function buildTargets(legs: number[], partners: string[], s: any) {
 }
 
 async function main() {
-  const { m, digest } = await liveMarket();
+  // MARKET_CACHE_FILE (set in the workflow, kept by actions/cache): fetch only the last week from Tiingo
+  const cacheFile = process.env.MARKET_CACHE_FILE;
+  const { m, digest } = await liveMarket(cacheFile ? { cache: fileCache(cacheFile) } : {});
   const lastDate = m.dates.at(-1)!;
   const today = new Date().toLocaleDateString("en-CA", { timeZone: "America/New_York" });
   if (lastDate !== today && !flag("--allow-stale")) {

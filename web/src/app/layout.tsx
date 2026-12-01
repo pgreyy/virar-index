@@ -39,7 +39,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <script dangerouslySetInnerHTML={{ __html: headScript }} />
         <style
           dangerouslySetInnerHTML={{
-            __html: `${tokenCss}:root{--font-display:var(--f-syne),sans-serif;--font-body:var(--f-jakarta),sans-serif;--font-mono:var(--f-jetbrains),monospace;--font-placard:var(--f-spacemono),monospace}#intro{display:none}html[data-intro] #intro{display:flex}html[data-intro] body{overflow:hidden}.intro-curtain{background:#0B0F14}html[data-theme="light"] .intro-curtain{background:#F5F7FA}`,
+            __html: `${tokenCss}:root{--font-display:var(--f-syne),sans-serif;--font-body:var(--f-jakarta),sans-serif;--font-mono:var(--f-jetbrains),monospace;--font-placard:var(--f-spacemono),monospace}#intro{display:none}html[data-intro] #intro{display:flex}html[data-intro] body{overflow:hidden}.intro-curtain{background:radial-gradient(70% 18% at 50% 50%,rgba(91,141,239,0.10),transparent 70%),linear-gradient(#0B0F14,#101a2e)}html[data-theme="light"] .intro-curtain{background:linear-gradient(#F5F7FA,#E6ECF5)}`,
           }}
         />
       </head>

@@ -24,20 +24,21 @@ async function fetchRetry(url: string, init?: RequestInit, tries = 5): Promise<R
   throw new Error(`${new URL(url).host}: ${(last as Error)?.message ?? last}`);
 }
 
-export async function tiingo(ticker: string): Promise<Series> {
+/** Daily adjusted closes from `startDate` (default: the start of the history). One Tiingo request. */
+export async function tiingo(ticker: string, startDate = START): Promise<Series> {
   const key = process.env.TIINGO_API_KEY;
   if (!key) throw new Error("TIINGO_API_KEY missing in .env");
-  const url = `https://api.tiingo.com/tiingo/daily/${ticker}/prices?startDate=${START}&resampleFreq=daily`;
+  const url = `https://api.tiingo.com/tiingo/daily/${ticker}/prices?startDate=${startDate}&resampleFreq=daily`;
   const r = await fetchRetry(url, { headers: { Authorization: `Token ${key}`, "Content-Type": "application/json" } });
   if (!r.ok) throw new Error(`Tiingo ${ticker}: HTTP ${r.status}`);
   const j = (await r.json()) as { date: string; adjClose: number }[];
   return j.map((x) => ({ date: x.date.slice(0, 10), close: x.adjClose }));
 }
 
-export async function coinbaseCandles(product: string): Promise<Series> {
+export async function coinbaseCandles(product: string, startDate = START): Promise<Series> {
   const out = new Map<string, number>();
   const dayMs = 86_400_000;
-  let start = Date.parse(`${START}T00:00:00Z`);
+  let start = Date.parse(`${startDate}T00:00:00Z`);
   const end = Date.now();
   while (start < end) {
     const stop = Math.min(start + 299 * dayMs, end);

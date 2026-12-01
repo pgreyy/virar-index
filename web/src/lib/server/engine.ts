@@ -1,7 +1,8 @@
 // Engine half of /api/state: rebuilds the market history (Tiingo + Coinbase) and runs every deployed index through the
 // same simulator and settings as the daily signal job (engine/keeper/run.ts). Cached for one hour.
 import { unstable_cache } from "next/cache";
-import { liveMarket } from "../../../../engine/src/market.js";
+import { get, put } from "@vercel/blob";
+import { liveMarket, type MarketCache, type RawHistory } from "../../../../engine/src/market.js";
 import { runDeployed } from "../../../../engine/keeper/run.js";
 import type { Market } from "../../../../engine/backtest/sim.js";
 import type { Numeraire } from "../../../../engine/backtest/config.js";
@@ -45,8 +46,41 @@ function ratioStat(m: Market, stock: string, rival: Numeraire, horizons: number[
   return { votes, deltas, flipPct };
 }
 
+// Market history cache in Vercel Blob, so the app calls Tiingo only when a new close should exist (at most once an
+// hour) and then only for the last week. The keeper keeps its own cache; both share one free Tiingo quota.
+const MARKET_PATH = "market/v1.json";
+type Stored = { raw: RawHistory; stockAttemptAt: number };
+async function loadStored(): Promise<Stored | null> {
+  if (!process.env.BLOB_READ_WRITE_TOKEN) return null;
+  try {
+    const r = await get(MARKET_PATH, { access: "private", useCache: false });
+    return r ? (JSON.parse(await new Response(r.stream).text()) as Stored) : null;
+  } catch { return null; }
+}
+
+/** Latest US session date whose close Tiingo should have (weekdays after 17:30 New York; holidays not modelled). */
+function expectedClose(now = new Date()): string {
+  const ny = new Date(now.toLocaleString("en-US", { timeZone: "America/New_York" }));
+  const d = new Date(ny);
+  if (ny.getHours() * 60 + ny.getMinutes() < 17 * 60 + 30) d.setDate(d.getDate() - 1);
+  while (d.getDay() === 0 || d.getDay() === 6) d.setDate(d.getDate() - 1);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+}
+
 async function compute(): Promise<EngineState> {
-  const { m } = await liveMarket();
+  const stored = await loadStored();
+  const lastClose = stored?.raw.NVDA?.at(-1)?.date ?? "";
+  const due = lastClose < expectedClose() && Date.now() - (stored?.stockAttemptAt ?? 0) > 3_600_000;
+  const refreshStocks = !stored || due;
+  const cache: MarketCache = {
+    load: async () => stored?.raw ?? null,
+    save: async (raw) => {
+      if (!process.env.BLOB_READ_WRITE_TOKEN) return;
+      const body: Stored = { raw, stockAttemptAt: refreshStocks ? Date.now() : stored?.stockAttemptAt ?? 0 };
+      await put(MARKET_PATH, JSON.stringify(body), { access: "private", addRandomSuffix: false, allowOverwrite: true, contentType: "application/json" });
+    },
+  };
+  const { m } = await liveMarket({ cache, refreshStocks });
   const t = m.dates.length - 1;
   const curves = (costCurve as any).curves;
   const indexes: EngineIndex[] = [];

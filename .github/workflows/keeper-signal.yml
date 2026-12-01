@@ -7,6 +7,11 @@ on:
   schedule:
     - cron: "30 23 * * 1-5"
   workflow_dispatch:
+    inputs:
+      allow_stale:
+        description: "Post with the latest available close even if today's is not out yet (manual runs)"
+        type: boolean
+        default: false
 concurrency: keeper
 permissions:
   contents: read
@@ -26,8 +31,15 @@ jobs:
           cache: npm
           cache-dependency-path: engine/package-lock.json
       - run: npm ci
-      - run: npx tsx keeper/signal.ts
+      # full price history kept between runs: each run asks Tiingo only for the last week
+      - uses: actions/cache@v4
+        with:
+          path: engine/.cache/market.json
+          key: market-${{ github.run_id }}
+          restore-keys: market-
+      - run: npx tsx keeper/signal.ts ${{ inputs.allow_stale && '--allow-stale' || '' }}
         env:
+          MARKET_CACHE_FILE: .cache/market.json
           BASE_RPC_URL: ${{ secrets.BASE_RPC_URL }}
           KEEPER_PRIVATE_KEY: ${{ secrets.KEEPER_PRIVATE_KEY }}
           TIINGO_API_KEY: ${{ secrets.TIINGO_API_KEY }}

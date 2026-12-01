@@ -34,3 +34,6 @@ web/tsconfig.tsbuildinfo
 # design working docs (reference only)
 docs/DESIGN_HANDOFF.md
 web/design/prototype.html
+
+# keeper market cache (actions/cache)
+engine/.cache/
