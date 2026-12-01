@@ -73,13 +73,22 @@ export function Lockup({ height = 32, className }: { height?: number; className?
 
 /**
  * virar-wordmark.svg at exactly the container width. The viewBox is the letters' bounds (x 60 to 235.4, y 10 to 40)
- * with the bottom 18% left out, so the letters are cropped there. Colors fixed for the always-dark footer.
+ * with the bottom 18% left out, so the letters are cropped there. Colors come from the footer's --ft-word / --ft-bar.
  */
 export function FooterWordmark() {
   const h = 30 * 0.82;
   return (
     <svg viewBox={`60 10 175.4 ${h}`} className="block h-auto w-full" preserveAspectRatio="xMidYMin meet" xmlns="http://www.w3.org/2000/svg"
-      style={{ "--ink-primary": "#F2F4F7", "--brand-accent": "#7C94B8" } as CSSProperties} role="img" aria-label="VIRAR">
+      style={{ "--ink-primary": "var(--ft-word)", "--brand-accent": "var(--ft-bar)" } as CSSProperties} role="img" aria-label="VIRAR">
+      <WordGroup />
+    </svg>
+  );
+}
+
+/** virar-wordmark.svg uncropped, theme-mapped (letters text-primary, A crossbar text-muted). */
+export function Wordmark({ className }: { className?: string }) {
+  return (
+    <svg viewBox="60 10 175.4 30" className={className} xmlns="http://www.w3.org/2000/svg" style={mapped} role="img" aria-label="VIRAR">
       <WordGroup />
     </svg>
   );

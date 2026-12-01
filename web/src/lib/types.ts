@@ -47,6 +47,7 @@ export type ProtocolState = {
   partnerScores: { ETH: number; BTC: number; USDC: 0 };
   partnerExposure: { ETH: number; BTC: number };
   partnerSwitches: { date: string; stock: string; from: string; to: string }[];
+  partnerScoreHistory: { date: string; ETH: number; BTC: number }[]; // last 90 sessions
   indexes: IndexState[];
   vault: {
     totalTvl: number;

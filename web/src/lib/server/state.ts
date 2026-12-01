@@ -132,6 +132,7 @@ export async function protocolState(): Promise<ProtocolState> {
     partnerScores: { ...eng.partnerScores, USDC: 0 },
     partnerExposure: exposure,
     partnerSwitches: eng.partnerSwitches,
+    partnerScoreHistory: eng.partnerScoreHistory,
     indexes,
     vault: {
       totalTvl: e18(totalNav),

@@ -19,7 +19,7 @@ export function WalletButton() {
     return () => document.removeEventListener("mousedown", close);
   }, []);
 
-  const btn = "num rounded-[4px] px-3.5 py-2 text-xs font-semibold transition-transform active:scale-95 whitespace-nowrap";
+  const btn = "num rounded-[4px] px-2.5 py-1.5 text-[11px] font-semibold transition-transform active:scale-95 whitespace-nowrap md:px-3.5 md:py-2 md:text-xs";
   if (!mounted) return <button className={`${btn} bg-accent text-on-accent`}>Connect Base</button>;
 
   if (isConnected && chainId !== base.id) {

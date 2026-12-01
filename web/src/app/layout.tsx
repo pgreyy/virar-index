@@ -25,10 +25,10 @@ export const metadata: Metadata = {
 const SHOW_INTRO = process.env.NEXT_PUBLIC_SHOW_INTRO !== "false";
 
 // Runs before the first paint: theme (saved choice, else system) and the intro decision.
-// Intro: first visit only, skipped under reduced motion; ?intro=1 forces it for testing.
+// Intro: first visit only (a reduced-motion visitor gets the static version); ?intro=1 forces it for testing.
 const headScript = `(function(){var d=document.documentElement;var t='dark';try{t=localStorage.getItem('virar-theme')||(matchMedia('(prefers-color-scheme: light)').matches?'light':'dark')}catch(e){}d.dataset.theme=t;${
   SHOW_INTRO
-    ? "try{var f=new URLSearchParams(location.search).get('intro')==='1';var seen=null;try{seen=localStorage.getItem('virar-intro-seen')}catch(e){}if(f||(!seen&&!matchMedia('(prefers-reduced-motion: reduce)').matches)){d.dataset.intro=f?'force':'1'}}catch(e){}"
+    ? "try{var f=new URLSearchParams(location.search).get('intro')==='1';var seen=null;try{seen=localStorage.getItem('virar-intro-seen')}catch(e){}if(f||!seen){d.dataset.intro=f?'force':'1'}}catch(e){}"
     : ""
 }})();`;
 
@@ -39,7 +39,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <script dangerouslySetInnerHTML={{ __html: headScript }} />
         <style
           dangerouslySetInnerHTML={{
-            __html: `${tokenCss}:root{--font-display:var(--f-syne),sans-serif;--font-body:var(--f-jakarta),sans-serif;--font-mono:var(--f-jetbrains),monospace;--font-placard:var(--f-spacemono),monospace}#intro{display:none}html[data-intro] #intro{display:flex}html[data-intro] body{overflow:hidden}`,
+            __html: `${tokenCss}:root{--font-display:var(--f-syne),sans-serif;--font-body:var(--f-jakarta),sans-serif;--font-mono:var(--f-jetbrains),monospace;--font-placard:var(--f-spacemono),monospace}#intro{display:none}html[data-intro] #intro{display:flex}html[data-intro] body{overflow:hidden}.intro-curtain{background:#0B0F14}html[data-theme="light"] .intro-curtain{background:#F5F7FA}`,
           }}
         />
       </head>

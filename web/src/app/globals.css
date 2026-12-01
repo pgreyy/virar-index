@@ -28,6 +28,11 @@ body {
   background-image: linear-gradient(to right, var(--grid-line) 1px, transparent 1px), linear-gradient(to bottom, var(--grid-line) 1px, transparent 1px);
 }
 
+:root:not([data-theme="light"]) .hero-grid {
+  background-image: linear-gradient(to right, color-mix(in srgb, var(--grid-line) 75%, transparent) 1px, transparent 1px),
+    linear-gradient(to bottom, color-mix(in srgb, var(--grid-line) 75%, transparent) 1px, transparent 1px);
+}
+
 /* type scale */
 .t-hero { font-family: var(--font-display); font-size: 36px; line-height: 1.06; font-weight: 700; letter-spacing: -0.02em; }
 @media (min-width: 1024px) { .t-hero { font-size: 54px; } }
@@ -67,9 +72,21 @@ input[type="range"].tack:hover::-moz-range-thumb { transform: scale(1.18); }
 @keyframes surface-in { from { opacity: 0; } to { opacity: 1; } }
 .surface-in { animation: surface-in var(--dur-fast) var(--ease-standard); }
 
-/* intro */
+/* intro: the canvas fades in from black (from the page color in light mode) */
+@keyframes intro-fade { from { opacity: 1; } to { opacity: 0; } }
+.intro-fade { background: #000; animation: intro-fade 700ms ease forwards; }
+:root[data-theme="light"] .intro-fade { background: #F5F7FA; }
+/* old intro */
 .intro { transition: opacity 0.85s var(--ease-standard), transform 0.95s var(--ease-standard); }
 .intro.gone { opacity: 0; pointer-events: none; transform: translateY(-3%); }
+
+/* footer palette: dark is the studio look; light is the "gallery" version */
+.site-footer { --ft-bg: #0B0F14; --ft-link: #F2F4F7; --ft-title: #9AA3AF; --ft-muted: #9AA3AF; --ft-hair: rgba(255,255,255,0.12); --ft-control: rgba(255,255,255,0.2); --ft-word: #F2F4F7; --ft-bar: #7C94B8; }
+:root[data-theme="light"] .site-footer { --ft-bg: #EEF0F3; --ft-link: #2B3340; --ft-title: #5F6B7D; --ft-muted: #5F6B7D; --ft-hair: rgba(13,17,23,0.10); --ft-control: rgba(13,17,23,0.18); --ft-word: #0D1117; --ft-bar: #5F6B7D; }
+.ft-vignette-dark { background: linear-gradient(90deg, #0B0F14 0%, rgba(11,15,20,0.85) 30%, transparent 100%); }
+.ft-vignette-light { display: none; background: radial-gradient(ellipse at 55% 45%, transparent 55%, rgba(13,17,23,0.07) 100%); }
+:root[data-theme="light"] .ft-vignette-dark { display: none; }
+:root[data-theme="light"] .ft-vignette-light { display: block; }
 
 /* live ticker: two copies of the row, shifted by half the track for a seamless loop */
 @keyframes ticker-scroll { from { transform: translateX(0); } to { transform: translateX(-50%); } }
@@ -102,4 +119,5 @@ input[type="range"].tack:hover::-moz-range-thumb { transform: scale(1.18); }
   /* ticker becomes a static row: one copy, scrollable by hand */
   .ticker { overflow-x: auto; scrollbar-width: none; }
   .ticker-row[aria-hidden="true"] { display: none; }
+  .intro-fade { display: none; }
 }

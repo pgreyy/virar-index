@@ -84,69 +84,6 @@ function IndexesTable({ data, sel, onSel }: { data: ProtocolState; sel: number; 
   );
 }
 
-function PartnerBoard({ data }: { data: ProtocolState }) {
-  const f = data.indexes.find((x) => x.dynamicPartners);
-  if (!f) return null;
-  const cards = (["USDC", "BTC", "ETH"] as const)
-    .map((a) => {
-      const k = f.slots.filter((s) => s.rival === a).length;
-      const score = data.partnerScores[a];
-      return {
-        a, score, k,
-        status: k > 0 ? `ACTIVE RIVAL (${k}/${f.slots.length} SLOTS)` : score < 0 ? "TRENDING DOWN" : `NO SLOTS (0/${f.slots.length})`,
-        cap: a === "ETH" ? "Index cap ≤ 40%" : a === "BTC" ? "Index cap ≤ 30%" : "Cash floor",
-        exposure: a === "USDC" ? f.usdcWeight : data.partnerExposure[a],
-      };
-    })
-    .sort((x, y) => y.score - x.score);
-  return (
-    <section id="partner-board" className="scroll-mt-28 space-y-4">
-      <div className="flex flex-wrap items-end justify-between gap-2">
-        <div>
-          <div className="t-eyebrow">PARTNER BOARD · VIRAR FLAGSHIP</div>
-          <h2 className="t-section mt-1">Which rival each stock faces today</h2>
-        </div>
-        <span className="num text-xs text-muted">Engine data through {data.engineDate}</span>
-      </div>
-      <div className="num grid grid-cols-1 gap-4 md:grid-cols-3">
-        {cards.map((c) => (
-          <div key={c.a} className={`space-y-2 rounded-[4px] border bg-surface p-4 ${c.k > 0 ? "border-accent" : "border-line-strong"}`}>
-            <div className="flex items-center justify-between">
-              <span className="font-display text-xl font-bold">{c.a === "BTC" ? "BTC (cbBTC)" : c.a}</span>
-              <span className={`text-sm font-bold ${c.score > 0 ? "text-pos" : c.score < 0 ? "text-warn" : "text-ink2"}`}>Score {signed(c.score)}</span>
-            </div>
-            <div className={`text-[11px] font-semibold ${c.k > 0 ? "text-accent" : "text-muted"}`}>{c.status}</div>
-            <div className="flex justify-between text-[11px] text-ink2">
-              <span>{c.cap}</span>
-              <span>Exposure <strong className="text-ink">{pct(c.exposure)}</strong></span>
-            </div>
-          </div>
-        ))}
-      </div>
-      <div className="overflow-hidden rounded-[4px] border border-line-subtle bg-surface">
-        <div className="num border-b border-line-subtle bg-subtle px-4 py-2.5 text-xs font-bold">PARTNER SWITCH LOG · LATEST 10</div>
-        <table className="num w-full text-left text-xs">
-          <thead>
-            <tr className="border-b border-line-subtle text-[10px] uppercase text-muted">
-              <th scope="col" className="px-4 py-2">Date</th><th scope="col" className="px-3 py-2">Stock</th><th scope="col" className="px-3 py-2">Switch</th>
-            </tr>
-          </thead>
-          <tbody>
-            {data.partnerSwitches.map((s, i) => (
-              <tr key={i} className="border-b border-line-subtle last:border-0">
-                <td className="px-4 py-2 text-ink2">{s.date}</td>
-                <td className="px-3 py-2 font-semibold">{s.stock}</td>
-                <td className="px-3 py-2">{s.from} → {s.to}</td>
-              </tr>
-            ))}
-            {!data.partnerSwitches.length && <tr><td colSpan={3} className="px-4 py-3 text-muted">No switches yet.</td></tr>}
-          </tbody>
-        </table>
-      </div>
-    </section>
-  );
-}
-
 function SlotMatrix({ ix }: { ix: IndexState }) {
   return (
     <div className="overflow-x-auto">
@@ -269,14 +206,13 @@ export function IndexesSurface() {
     <div className="mx-auto max-w-page space-y-10 px-4 py-10 sm:px-6">
       <div>
         <div className="t-eyebrow">LIVE PROTOCOL TELEMETRY{data ? ` · ${new Date(data.asOf).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" }).toUpperCase()}` : ""}</div>
-        <h1 className="t-section mt-1">Indexes, Partner Board and slot matrix</h1>
+        <h1 className="t-section mt-1">Indexes, slot matrix and Flip Radar</h1>
       </div>
       {!data ? (
         <p className="num text-sm text-muted">{error ? `Live state unavailable: ${(error as Error).message}` : "Syncing oracle rounds…"}</p>
       ) : (
         <>
           <IndexesTable data={data} sel={sel} onSel={(id) => { setSel(id); }} />
-          <PartnerBoard data={data} />
           <section className="overflow-hidden rounded-[4px] border border-line-strong bg-surface">
             <div className="num flex flex-wrap items-center justify-between gap-2 border-b border-line-subtle bg-subtle px-4 py-2 text-xs">
               <div className="flex gap-1" role="tablist">

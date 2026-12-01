@@ -177,7 +177,7 @@ export function Hero({ kpi }: { kpi: Kpi }) {
             </p>
             <div className="flex flex-wrap items-center gap-3 pt-1">
               <Link href="/deposit" className={primaryCta}>Deposit USDC on Base →</Link>
-              <Link href="/indexes" className={secondaryCta}>Inspect 8 live slots</Link>
+              <Link href="/rivals" className={secondaryCta}>Inspect 8 live slots</Link>
             </div>
             <KpiStrip kpi={kpi} flagship={flagship} />
           </div>

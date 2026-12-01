@@ -1,92 +1,141 @@
 "use client";
+// Intro, same feel as the footer: the extruded mark (components/sculpture/build.ts) rises into the studio light and
+// makes one full tack (-35° to +35°) while the key light sweeps the bevels; at 2 s the wordmark wipes in beside it
+// (900 ms mask reveal); hold 2.8 s; the curtain lifts (700 ms). About 6 s in all. Light theme uses the footer's
+// light "gallery" materials so the two match.
+// The head script decides before the first paint (html[data-intro]), so the curtain shows from the first frame in the
+// visitor's theme: first visit only (localStorage), ?intro=1 forces it, the footer's "Replay intro" replays it.
+// The flat SVG mark shows at once while three.js loads; without WebGL the flat mark stays and the wordmark still
+// wipes in. Under reduced motion: mark and wordmark shown still for 1.5 s, then a fade. Esc or the button skips.
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Lockup } from "@/components/Logo";
+import { LogoMark, Wordmark } from "@/components/Logo";
 import { SHOW_INTRO } from "@/components/providers";
+import { buildSculpture, ease, loadThree, materialsFor, rad, sweepLight } from "@/components/sculpture/build";
 
-const TOTAL_MS = 1800;
+const WIPE_AT = 2000, WIPE_MS = 900, HOLD_MS = 2800, LIFT_MS = 700;
+const LIFT_AT = WIPE_AT + WIPE_MS + HOLD_MS;
+const REDUCED_SHOW_MS = 1500;
+export const REPLAY_EVENT = "virar:intro";
 
-/**
- * First-visit intro. The head script decides before the first paint (html[data-intro]) so the curtain is visible
- * from the first frame in the visitor's theme, with no flash: first visit only (localStorage), skipped under
- * prefers-reduced-motion, forced by ?intro=1. Esc or the button skips it.
- */
-export function IntroCurtain() {
-  const [progress, setProgress] = useState(0);
-  const [gone, setGone] = useState(false);
-  const raf = useRef<number | null>(null);
-  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+function Run({ onDone }: { onDone: () => void }) {
+  const host = useRef<HTMLDivElement>(null);
+  const flat = useRef<HTMLDivElement>(null);
+  const [phase, setPhase] = useState<"in" | "wipe" | "lift">("in");
+  const [threeReady, setThreeReady] = useState(false);
+  const [reduced] = useState(() => typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
+  const doneRef = useRef(false);
 
-  const dismiss = useCallback(() => {
-    setGone(true);
-    try { localStorage.setItem("virar-intro-seen", "1"); } catch { /* private mode */ }
-    if (timer.current) clearTimeout(timer.current);
-    if (raf.current) cancelAnimationFrame(raf.current);
-    setTimeout(() => { delete document.documentElement.dataset.intro; }, 850);
-  }, []);
+  const finish = useCallback(() => {
+    if (doneRef.current) return;
+    doneRef.current = true;
+    setPhase("lift");
+    setTimeout(onDone, LIFT_MS);
+  }, [onDone]);
 
+  // timeline
   useEffect(() => {
-    if (!document.documentElement.dataset.intro) return;
-    const start = performance.now();
-    const tick = (now: number) => {
-      const p = Math.min(1, (now - start) / TOTAL_MS);
-      setProgress(p);
-      if (p < 1) raf.current = requestAnimationFrame(tick);
-    };
-    raf.current = requestAnimationFrame(tick);
-    timer.current = setTimeout(dismiss, TOTAL_MS);
-    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") dismiss(); };
+    const timers = reduced
+      ? [setTimeout(finish, REDUCED_SHOW_MS)]
+      : [setTimeout(() => setPhase("wipe"), WIPE_AT), setTimeout(finish, LIFT_AT)];
+    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") finish(); };
     window.addEventListener("keydown", onKey);
-    return () => {
-      window.removeEventListener("keydown", onKey);
-      if (timer.current) clearTimeout(timer.current);
-      if (raf.current) cancelAnimationFrame(raf.current);
-    };
-  }, [dismiss]);
+    return () => { timers.forEach(clearTimeout); window.removeEventListener("keydown", onKey); };
+  }, [reduced, finish]);
 
-  if (!SHOW_INTRO) return null;
-  const angle = -33 * (1 - progress) + 3 * Math.sin(progress * Math.PI);
-  const status = progress < 0.45 ? "MEASURING RELATIVE MOMENTUM ACROSS 3 HORIZONS" : progress < 0.85 ? "VIRAR DE BORDO · EXECUTING CLEAN TACK" : "HEADING LOCKED · BASE VAULTS READY";
-  const lines = [-3, -2, -1, 0, 1, 2, 3].map((i) => {
-    const pts: string[] = [];
-    for (let x = 20; x <= 400; x += 10) {
-      const dx = (x - 210) / 140;
-      const y = 130 + i * 16 - Math.abs(dx) * 38 * progress + Math.sin(x * 0.03 + progress * 9 + i) * 5 * (1 - progress * 0.6);
-      pts.push(`${x},${y.toFixed(1)}`);
-    }
-    return { i, d: `M${pts.join(" L")}` };
-  });
+  // 3D sculpture, framed exactly where the flat mark sits
+  useEffect(() => {
+    if (reduced) return;
+    const el = host.current;
+    if (!el) return;
+    let alive = true, raf = 0, dispose = () => {};
+    const t0 = performance.now();
+    loadThree().then(({ THREE, SVGLoader }) => {
+      if (!alive) return;
+      let s;
+      try { s = buildSculpture(THREE, SVGLoader, el, materialsFor(document.documentElement.dataset.theme)); } catch { return; } // no WebGL: flat fallback
+      const frameTo = () => {
+        s.resize();
+        const r = flat.current!.getBoundingClientRect();
+        const W = el.clientWidth || 1, H = el.clientHeight || 1;
+        const iconPx = (r.height * 35) / 44; // the mark spans y 5 to 40 of its 44-unit box
+        s.pivot.scale.setScalar(((iconPx / H) * s.visH) / s.iconH);
+        return { x: ((r.left + r.width / 2) / W - 0.5) * s.visW, y: (0.5 - (r.top + r.height * (22.45 / 44)) / H) * s.visH };
+      };
+      let base = frameTo();
+      const onResize = () => { base = frameTo(); };
+      window.addEventListener("resize", onResize);
+      const tackOf = (ms: number) => -35 + 70 * ease((ms - 300) / 1700);
+      const tick = (now: number) => {
+        raf = requestAnimationFrame(tick);
+        const ms = now - t0;
+        const rise = ease(ms / 1200);
+        const y = tackOf(ms);
+        s.pivot.rotation.y = rad(y);
+        s.pivot.rotation.x = rad(4 * Math.sin((2 * Math.PI * ms) / 9000));
+        s.pivot.position.set(base.x, base.y - (1 - rise) * 0.12 * s.visH, 0);
+        sweepLight(s, y / 35, Math.min(1, Math.abs(tackOf(ms + 50) - tackOf(ms - 50)) / 4));
+        s.key.intensity *= 0.25 + 0.75 * rise; // rises into the light
+        s.render();
+      };
+      raf = requestAnimationFrame(tick);
+      setThreeReady(true);
+      dispose = () => { cancelAnimationFrame(raf); window.removeEventListener("resize", onResize); s.dispose(); };
+    }).catch(() => { /* three failed to load: flat fallback */ });
+    return () => { alive = false; dispose(); };
+  }, [reduced]);
 
+  const wordVisible = reduced || phase !== "in";
   return (
-    <div id="intro" className={`intro fixed inset-0 z-50 flex-col items-center justify-between bg-canvas p-6 sm:p-10 ${gone ? "gone" : ""}`} role="dialog" aria-label="Intro">
-      <div className="num flex w-full max-w-page items-center justify-between text-xs text-muted">
-        <span>BASE MAINNET</span>
-        <button onClick={dismiss} className="rounded-[2px] border border-line-strong px-3 py-1.5 text-ink">Skip intro [Esc]</button>
+    <div id="intro" role="dialog" aria-label="Intro"
+      className="intro-curtain fixed inset-0 z-50 flex-col"
+      style={{ transform: phase === "lift" ? "translateY(-100%)" : "none", transition: `transform ${LIFT_MS}ms var(--ease-standard), opacity ${LIFT_MS}ms` , opacity: phase === "lift" && reduced ? 0 : 1 }}>
+      {/* canvas fades in from black */}
+      <div ref={host} className="absolute inset-0" style={{ opacity: threeReady ? 1 : 0, transition: "opacity 600ms ease" }} aria-hidden="true" />
+      <div className="intro-fade pointer-events-none absolute inset-0" aria-hidden="true" />
+      <div className="relative z-10 flex w-full items-center justify-between p-6 sm:p-10">
+        <span className="num text-xs text-muted">BASE MAINNET</span>
+        <button onClick={finish} className="num rounded-[2px] border border-line-strong px-3 py-1.5 text-xs text-ink">Skip intro [Esc]</button>
       </div>
-      <div className="relative my-auto flex max-w-2xl flex-col items-center text-center">
-        <div className="relative h-[180px] w-[300px] sm:h-[240px] sm:w-[420px]">
-          <svg viewBox="0 0 420 240" className="absolute inset-0 h-full w-full" aria-hidden="true">
-            <line x1="210" y1="16" x2="210" y2="224" stroke="var(--border-strong)" strokeDasharray="4 4" />
-            {lines.map((l) => (
-              <path key={l.i} d={l.d} fill="none" stroke={l.i === 0 ? "var(--accent-primary)" : "var(--border-strong)"} strokeOpacity={l.i === 0 ? 0.55 : 0.4} strokeWidth={l.i === 0 ? 1.5 : 1} />
-            ))}
-          </svg>
-          <div className="absolute left-1/2 top-1/2" style={{ transform: `translate(-50%, -50%) rotate(${angle}deg)` }}>
-            <Lockup height={72} />
-          </div>
+      {/* composition: mark left, wordmark right (stacked on phones) */}
+      <div className="relative flex flex-1 flex-col items-center justify-center gap-8 px-6 pb-20 md:flex-row md:gap-12">
+        <div ref={flat} className="h-[30vh] max-h-[300px] min-h-[160px] shrink-0" style={{ aspectRatio: "1 / 1", opacity: threeReady ? 0 : 1, transition: "opacity 400ms ease" }}>
+          <LogoMark size={300} className="h-full w-full" />
         </div>
-        <div className="mt-4 space-y-2">
-          <div className="t-eyebrow">VIRAR DE BORDO · TACKING ACROSS REGIMES</div>
-          <h2 className="font-display text-2xl font-bold tracking-tight sm:text-4xl">
-            Hold the stock while it leads.<br />Rotate into its rival when it does not.
-          </h2>
-        </div>
-      </div>
-      <div className="num flex w-full max-w-page items-center justify-between text-[11px] text-muted">
-        <span>{status}</span>
-        <div className="h-1 w-32 overflow-hidden rounded-full bg-[var(--border-subtle)]">
-          <div className="h-full bg-accent" style={{ width: `${Math.round(progress * 100)}%` }} />
+        <div className="w-[70vw] max-w-[560px] md:w-[38vw]"
+          style={{ clipPath: wordVisible ? "inset(0 0 0 0)" : "inset(0 100% 0 0)", transition: reduced ? "none" : `clip-path ${WIPE_MS}ms var(--ease-standard)` }}>
+          <Wordmark className="block h-auto w-full" />
         </div>
       </div>
     </div>
   );
 }
+
+export function IntroCurtain() {
+  const [run, setRun] = useState(0);
+  useEffect(() => {
+    if (document.documentElement.dataset.intro) setRun(1);
+    const replay = () => { document.documentElement.dataset.intro = "force"; setRun((r) => r + 1); };
+    window.addEventListener(REPLAY_EVENT, replay);
+    return () => window.removeEventListener(REPLAY_EVENT, replay);
+  }, []);
+  const done = useCallback(() => {
+    try { localStorage.setItem("virar-intro-seen", "1"); } catch { /* private mode */ }
+    delete document.documentElement.dataset.intro;
+    setRun(0);
+  }, []);
+  if (!SHOW_INTRO) return null;
+  // before hydration the head script's html[data-intro] shows this static first frame (flat mark, theme colors)
+  if (!run) {
+    return (
+      <div id="intro" className="intro-curtain fixed inset-0 z-50 flex-col" aria-hidden="true">
+        <div className="relative flex flex-1 flex-col items-center justify-center gap-8 px-6 pb-20 pt-24 md:flex-row md:gap-12">
+          <div className="h-[30vh] max-h-[300px] min-h-[160px] shrink-0" style={{ aspectRatio: "1 / 1" }}><LogoMark size={300} className="h-full w-full" /></div>
+          <div className="w-[70vw] max-w-[560px] md:w-[38vw]" />
+        </div>
+      </div>
+    );
+  }
+  return <Run key={run} onDone={done} />;
+}
+
+export const replayIntro = () => window.dispatchEvent(new Event(REPLAY_EVENT));

@@ -26,6 +26,7 @@ export type EngineState = {
   lastDate: string;
   indexes: EngineIndex[];
   partnerScores: { ETH: number; BTC: number };
+  partnerScoreHistory: { date: string; ETH: number; BTC: number }[]; // last 90 sessions, Flagship horizons
   partnerSwitches: { date: string; stock: string; from: string; to: string }[];
 };
 
@@ -80,8 +81,10 @@ async function compute(): Promise<EngineState> {
     }
   }
   // partner votes vs USD on the Flagship horizons (USDC scores 0)
-  const score = (a: "ETH" | "BTC") => flagshipHorizons.reduce((acc, h) => acc + (m.px[a][t] / m.px[a][t - h] >= 1 ? 1 : -1), 0);
-  return { lastDate: m.dates[t], indexes, partnerScores: { ETH: score("ETH"), BTC: score("BTC") }, partnerSwitches: switches };
+  const score = (a: "ETH" | "BTC", i = t) => flagshipHorizons.reduce((acc, h) => acc + (m.px[a][i] / m.px[a][i - h] >= 1 ? 1 : -1), 0);
+  const partnerScoreHistory = [];
+  for (let i = Math.max(Math.max(...flagshipHorizons), t - 89); i <= t; i++) partnerScoreHistory.push({ date: m.dates[i], ETH: score("ETH", i), BTC: score("BTC", i) });
+  return { lastDate: m.dates[t], indexes, partnerScores: { ETH: score("ETH"), BTC: score("BTC") }, partnerScoreHistory, partnerSwitches: switches };
 }
 
-export const engineState = unstable_cache(compute, ["virar-engine-state-v1"], { revalidate: 900 });
+export const engineState = unstable_cache(compute, ["virar-engine-state-v2"], { revalidate: 900 });
