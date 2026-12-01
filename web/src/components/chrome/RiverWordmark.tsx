@@ -1,12 +1,12 @@
 "use client";
 // "River landing" for the intro wordmark (SVG + Web Animations API, no dependencies). Times are from intro start:
-//  1.8 s  a 1px water line (brand accent at 50%) draws left to right under the baseline (500 ms), a faint second
+//  0.8 s  a 1px water line (brand accent at 50%) draws left to right under the baseline (500 ms), a faint second
 //         wave line drifts beneath it
-//  1.8 s  V I R A R drop one by one from ~60px above, 140 ms apart: 380 ms ease-in fall to 4px below the line,
+//  1.3 s  V I R A R drop one by one from ~60px above, 110 ms apart: 320 ms ease-in fall to 4px below the line,
 //         settle back over 300 ms; the A drops without its crossbar
 //         as each letter lands, 2 thin elliptical ripples spread from its base and fade (600 ms)
-//  +150ms after the last R lands: a small splash under the A (7 droplets arc up and fall) while one droplet's path
-//         draws an upward swoosh (450 ms) across the A that ends on the crossbar, then crossfades into the real
+//  right after the last R lands: a small splash under the A (7 droplets arc up and fall) while one droplet's path
+//         draws an upward swoosh (400 ms) across the A that ends on the crossbar, then crossfades into the real
 //         crossbar path from virar-wordmark.svg (last 150 ms)
 //  then   the water lines fade (400 ms), leaving the clean wordmark
 // Under reduced motion: no drop or splash, the complete wordmark fades in.
@@ -24,7 +24,7 @@ const LETTERS = [
 // crossbar: drawn as a stroke along its centerline, then replaced by the real filled shape
 const SWOOSH = "M178.6 41.4 C 172.6 40.2, 165.2 36.4, 168.3 32.1 L 189.1 28.3";
 
-export const RIVER = { LINE_AT: 1800, DROP_AT: 1800, STAGGER: 140, FALL: 380, SETTLE: 300, SPLASH_DELAY: 150, SWOOSH: 450, FADE: 400 };
+export const RIVER = { LINE_AT: 800, DROP_AT: 1300, STAGGER: 110, FALL: 320, SETTLE: 300, SPLASH_DELAY: 40, SWOOSH: 400, FADE: 400 };
 const LAST_LAND = RIVER.DROP_AT + 4 * RIVER.STAGGER + RIVER.FALL;
 const SPLASH_AT = LAST_LAND + RIVER.SPLASH_DELAY;
 /** When the clean wordmark is complete (splash done). The hold starts here. */

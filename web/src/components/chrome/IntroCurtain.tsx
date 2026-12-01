@@ -1,19 +1,19 @@
 "use client";
 // Intro, same feel as the footer: the extruded mark (components/sculpture/build.ts) rises into the studio light and
-// makes one full tack (-35° to +35°) while the key light sweeps the bevels; from 1.8 s the wordmark lands on a water
-// line beside it (RiverWordmark); hold 2.8 s once it is complete; the curtain lifts (700 ms). About 6.8 s in all.
+// makes one full tack (-35° to +35°, 0 to 1.4 s) while the key light sweeps the bevels; the water line draws and the
+// wordmark lands on it (RiverWordmark); hold 1.5 s on the finished wordmark; the curtain lifts (600 ms). About 4.6 s.
 // Light theme uses the footer's light "gallery" materials so the two match.
 // The head script decides before the first paint (html[data-intro]), so the curtain shows from the first frame in the
 // visitor's theme: first visit only (localStorage), ?intro=1 forces it, the footer's "Replay intro" replays it.
 // The flat SVG mark shows at once while three.js loads; without WebGL the flat mark stays and the wordmark still
-// lands. Under reduced motion: the mark and the complete wordmark fade in, stay 1.5 s, then fade. Esc or the button skips.
+// lands. Under reduced motion: the mark and the complete wordmark fade in, stay 1.5 s, then fade. Esc or a click or tap anywhere skips it.
 import { useCallback, useEffect, useRef, useState } from "react";
 import { LogoMark } from "@/components/Logo";
 import { SHOW_INTRO } from "@/components/providers";
 import { buildSculpture, ease, loadThree, materialsFor, rad, sweepLight } from "@/components/sculpture/build";
 import { RIVER_DONE_AT, RiverWordmark } from "./RiverWordmark";
 
-const HOLD_MS = 2800, LIFT_MS = 700;
+const HOLD_MS = 1500, LIFT_MS = 600;
 // the wordmark's river landing (RiverWordmark) finishes at RIVER_DONE_AT; the hold starts there
 const LIFT_AT = RIVER_DONE_AT + HOLD_MS;
 const REDUCED_SHOW_MS = 1500;
@@ -66,11 +66,11 @@ function Run({ onDone }: { onDone: () => void }) {
       let base = frameTo();
       const onResize = () => { base = frameTo(); };
       window.addEventListener("resize", onResize);
-      const tackOf = (ms: number) => -35 + 70 * ease((ms - 300) / 1700);
+      const tackOf = (ms: number) => -35 + 70 * ease((ms - 200) / 1200); // one full tack within 0 to 1.4 s
       const tick = (now: number) => {
         raf = requestAnimationFrame(tick);
         const ms = now - t0;
-        const rise = ease(ms / 1200);
+        const rise = ease(ms / 1000);
         const y = tackOf(ms);
         s.pivot.rotation.y = rad(y);
         s.pivot.rotation.x = rad(4 * Math.sin((2 * Math.PI * ms) / 9000));
@@ -87,18 +87,14 @@ function Run({ onDone }: { onDone: () => void }) {
   }, [reduced]);
 
   return (
-    <div id="intro" role="dialog" aria-label="Intro"
-      className="intro-curtain fixed inset-0 z-50 flex-col"
+    <div id="intro" role="dialog" aria-label="Intro. Press Escape or click to skip." onClick={finish}
+      className="intro-curtain fixed inset-0 z-50 cursor-pointer flex-col"
       style={{ transform: phase === "lift" ? "translateY(-100%)" : "none", transition: `transform ${LIFT_MS}ms var(--ease-standard), opacity ${LIFT_MS}ms` , opacity: phase === "lift" && reduced ? 0 : 1 }}>
       {/* canvas fades in from black */}
       <div ref={host} className="absolute inset-0" style={{ opacity: threeReady ? 1 : 0, transition: "opacity 600ms ease" }} aria-hidden="true" />
       <div className="intro-fade pointer-events-none absolute inset-0" aria-hidden="true" />
-      <div className="relative z-10 flex w-full items-center justify-between p-6 sm:p-10">
-        <span className="num text-xs text-muted">BASE MAINNET</span>
-        <button onClick={finish} className="num rounded-[2px] border border-line-strong px-3 py-1.5 text-xs text-ink">Skip intro [Esc]</button>
-      </div>
       {/* composition: mark left, wordmark right (stacked on phones) */}
-      <div className="relative flex flex-1 flex-col items-center justify-center gap-8 px-6 pb-20 md:flex-row md:gap-12">
+      <div className="relative flex flex-1 flex-col items-center justify-center gap-8 px-6 md:flex-row md:gap-12">
         <div ref={flat} className="h-[30vh] max-h-[300px] min-h-[160px] shrink-0" style={{ aspectRatio: "1 / 1", opacity: threeReady ? 0 : 1, transition: "opacity 400ms ease" }}>
           <LogoMark size={300} className="h-full w-full" />
         </div>
@@ -128,7 +124,7 @@ export function IntroCurtain() {
   if (!run) {
     return (
       <div id="intro" className="intro-curtain fixed inset-0 z-50 flex-col" aria-hidden="true">
-        <div className="relative flex flex-1 flex-col items-center justify-center gap-8 px-6 pb-20 pt-24 md:flex-row md:gap-12">
+        <div className="relative flex flex-1 flex-col items-center justify-center gap-8 px-6 md:flex-row md:gap-12">
           <div className="h-[30vh] max-h-[300px] min-h-[160px] shrink-0" style={{ aspectRatio: "1 / 1" }}><LogoMark size={300} className="h-full w-full" /></div>
           <div className="w-[70vw] max-w-[560px] md:w-[38vw]" />
         </div>
