@@ -3,7 +3,7 @@ import { protocolState } from "@/lib/server/state";
 
 export const runtime = "nodejs";
 export const maxDuration = 60;
-export const dynamic = "force-dynamic"; // CDN caches 60 s (header below); the engine part is cached 15 minutes inside
+export const dynamic = "force-dynamic"; // CDN caches 60 s (header below); the engine part is cached one hour inside
 
 export async function GET() {
   try {

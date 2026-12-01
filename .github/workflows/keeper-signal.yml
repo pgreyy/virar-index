@@ -1,4 +1,5 @@
 name: keeper-signal
+# Backup: web/src/app/api/keeper/dispatch (Vercel Cron) dispatches the signal job if this schedule is missed.
 # Daily after the US close: compute targets for every deployed strategy and post them to VirarSignalOracle.
 # 23:30 UTC is 18:30 New York in winter and 19:30 in summer: after Tiingo's end-of-day update and before the
 # 24/5 feed window closes on Friday (20:00 New York).

@@ -11,6 +11,8 @@
 
 <!-- demo-video: replace the #demo-video link above with the video URL -->
 
+[![CI](../../actions/workflows/ci.yml/badge.svg)](../../actions/workflows/ci.yml)
+
 </div>
 
 ## TL;DR for judges

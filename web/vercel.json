@@ -2,5 +2,9 @@
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "framework": "nextjs",
   "installCommand": "npm ci && npm ci --prefix ../engine",
-  "crons": [{ "path": "/api/snapshot", "schedule": "30 21 * * *" }]
+  "crons": [
+    { "path": "/api/snapshot", "schedule": "30 21 * * *" },
+    { "path": "/api/keeper/dispatch", "schedule": "15 0 * * 2-6" },
+    { "path": "/api/keeper/dispatch", "schedule": "15 2 * * 2-6" }
+  ]
 }

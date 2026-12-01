@@ -1,5 +1,5 @@
 // Engine half of /api/state: rebuilds the market history (Tiingo + Coinbase) and runs every deployed index through the
-// same simulator and settings as the daily signal job (engine/keeper/run.ts). Cached for 15 minutes.
+// same simulator and settings as the daily signal job (engine/keeper/run.ts). Cached for one hour.
 import { unstable_cache } from "next/cache";
 import { liveMarket } from "../../../../engine/src/market.js";
 import { runDeployed } from "../../../../engine/keeper/run.js";
@@ -87,4 +87,6 @@ async function compute(): Promise<EngineState> {
   return { lastDate: m.dates[t], indexes, partnerScores: { ETH: score("ETH"), BTC: score("BTC") }, partnerScoreHistory, partnerSwitches: switches };
 }
 
-export const engineState = unstable_cache(compute, ["virar-engine-state-v2"], { revalidate: 900 });
+// One hour: the inputs are daily closes, and every refresh costs 8 Tiingo requests from the same free quota
+// (50 an hour) the daily signal job needs.
+export const engineState = unstable_cache(compute, ["virar-engine-state-v2"], { revalidate: 3600 });
