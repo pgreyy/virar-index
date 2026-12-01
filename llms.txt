@@ -56,7 +56,7 @@ Demo video (about 2 minutes, walkthrough of the live app on Base mainnet): https
 - docs/JUDGES.md : one paragraph per judging criterion with evidence
 - docs/TECHNICAL_PAPER.md : full method, formulas, parameters, invariants, backtest
 - docs/GLOSSARY.md : every term in one line
-- docs/ROADMAP.md : what's next (Composer, index of indexes, collateral, flip receipts, open signal feed); page: https://virar.greyy.cc/docs/roadmap
+- docs/ROADMAP.md : what's next (Composer, index of indexes, collateral, flip receipts, open signal feed, virArena); page: https://virar.greyy.cc/docs/roadmap
 - deployments/base.json, deployments/config.base.json : addresses and full configuration
 - contracts/src, contracts/test : Solidity contracts and Foundry tests
 - engine/backtest, engine/keeper : signal engine, backtest, keepers

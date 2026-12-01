@@ -1,4 +1,4 @@
-// /docs/roadmap: docs/ROADMAP.md as a premium layout. The summary table becomes five numbered cards, each feature
+// /docs/roadmap: docs/ROADMAP.md as a premium layout. The summary table becomes numbered cards (3 x 2 on desktop), each feature
 // section gets its number set large beside the heading; the intro, "Also on the way" and the disclaimer stay as text.
 // Everything comes from the markdown file, so editing ROADMAP.md updates the page.
 import { Markdown } from "@/components/docs/Markdown";
@@ -51,7 +51,7 @@ export function Roadmap({ source }: { source: string }) {
     <Reveal>
       <Markdown source={intro} />
 
-      <ol className="mt-8 grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-5" aria-label="Roadmap at a glance">
+      <ol className="mt-8 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3" aria-label="Roadmap at a glance">
         {cards.map((c) => (
           <li key={c.n} data-reveal className="reveal">
             <a href={`#${c.id}`}

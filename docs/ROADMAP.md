@@ -1,6 +1,6 @@
 # What's next for Virar
 
-Virar today is a family of live indexes on Base where every stock picks its strongest rival. Here is where it goes next: five features that turn it from a set of indexes into a platform.
+Virar today is a family of live indexes on Base where every stock picks its strongest rival. Here is where it goes next: six features that turn it from a set of indexes into a platform.
 
 | | Feature | In one line | Status |
 |---|---|---|---|
@@ -9,6 +9,7 @@ Virar today is a family of live indexes on Base where every stock picks its stro
 | 03 | **Virar as collateral** | Borrow against your index shares | Exploring |
 | 04 | **Flip receipts** | A shareable card every time a slot turns | Next up |
 | 05 | **Open signal feed** | Every decision, public and verifiable | Next up |
+| 06 | **virArena** | Every asset, one leaderboard | Exploring |
 
 ---
 
@@ -56,6 +57,15 @@ Every daily decision is published with the data behind it: rival scores, votes, 
 - Every target, every vote, every input, public
 - Recomputable by anyone, bit for bit
 - Built for agents: machine-readable from day one
+
+## 06 · virArena
+**Every asset, one leaderboard.**
+
+Today each stock faces the strongest of ETH, BTC or cash. virArena opens the field: every stock faces the strongest of *everything*, other stocks included. NVDA might face AMZN one month and ETH the next. Same votes, same risk sizing, same shared vault; a much bigger contest.
+
+- Stocks compete against stocks, crypto and cash in one ranking
+- Built on the same engine and onchain checks as the Flagship
+- Ships as its own index once it beats the Flagship in testing
 
 ---
 

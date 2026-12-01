@@ -201,7 +201,7 @@ The skill uses three public endpoints, which any agent or wallet can call direct
 
 ## Roadmap
 
-Five features that turn Virar from a set of indexes into a platform. Details in [docs/ROADMAP.md](docs/ROADMAP.md).
+Six features that turn Virar from a set of indexes into a platform. Details in [docs/ROADMAP.md](docs/ROADMAP.md).
 
 | | Feature | In one line | Status |
 |---|---|---|---|
@@ -210,6 +210,7 @@ Five features that turn Virar from a set of indexes into a platform. Details in 
 | 03 | **Virar as collateral** | Borrow against your index shares | Exploring |
 | 04 | **Flip receipts** | A shareable card every time a slot turns | Next up |
 | 05 | **Open signal feed** | Every decision, public and verifiable | Next up |
+| 06 | **virArena** | Every asset, one leaderboard | Exploring |
 
 ## Repo map
 
