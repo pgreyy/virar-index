@@ -1,7 +1,10 @@
 "use client";
+import { LogOut, Smartphone, Wallet } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { useAccount, useConnect, useDisconnect, useSwitchChain } from "wagmi";
 import { base } from "wagmi/chains";
+import { Button } from "@/components/ui/button";
+import { IconTile, MenuPanel, menuRow } from "@/components/ui/menu";
 import { short } from "@/lib/format";
 
 export function WalletButton() {
@@ -15,43 +18,43 @@ export function WalletButton() {
   useEffect(() => setMounted(true), []);
   useEffect(() => {
     const close = (e: MouseEvent) => { if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false); };
+    const esc = (e: KeyboardEvent) => { if (e.key === "Escape") setOpen(false); };
     document.addEventListener("mousedown", close);
-    return () => document.removeEventListener("mousedown", close);
+    document.addEventListener("keydown", esc);
+    return () => { document.removeEventListener("mousedown", close); document.removeEventListener("keydown", esc); };
   }, []);
 
-  const btn = "num rounded-[4px] px-2.5 py-1.5 text-[11px] font-semibold transition-transform active:scale-95 whitespace-nowrap md:px-3.5 md:py-2 md:text-xs";
-  if (!mounted) return <button className={`${btn} bg-accent text-on-accent`}>Connect Base</button>;
+  const size = "sm" as const;
+  if (!mounted) return <Button variant="primary" size={size} className="md:h-9 md:px-4 md:text-xs">Connect Base</Button>;
 
   if (isConnected && chainId !== base.id) {
-    return (
-      <button onClick={() => switchChain({ chainId: base.id })} className={`${btn} border border-warn text-warn`}>
-        Switch to Base
-      </button>
-    );
+    return <Button variant="warn" size={size} className="md:h-9 md:px-4 md:text-xs" onClick={() => switchChain({ chainId: base.id })}>Switch to Base</Button>;
   }
 
   return (
     <div className="relative" ref={ref}>
-      <button onClick={() => setOpen((o) => !o)} className={`${btn} bg-accent text-on-accent`} aria-haspopup="menu" aria-expanded={open}>
+      <Button variant="primary" size={size} className="md:h-9 md:px-4 md:text-xs" onClick={() => setOpen((o) => !o)} aria-haspopup="menu" aria-expanded={open}>
         {isConnected && address ? short(address) : isPending ? "Connecting…" : "Connect Base"}
-      </button>
-      {open && (
-        <div role="menu" className="absolute right-0 top-full z-50 mt-2 w-56 rounded-[4px] border border-line-strong bg-elevated p-1.5 text-xs num" style={{ boxShadow: "var(--shadow-popover)" }}>
-          {isConnected ? (
-            <button role="menuitem" onClick={() => { disconnect(); setOpen(false); }} className="w-full rounded-[3px] px-3 py-2 text-left text-ink hover:bg-subtle">
-              Disconnect
-            </button>
-          ) : (
-            connectors
-              .filter((c, i, all) => all.findIndex((x) => x.name === c.name) === i)
-              .map((c) => (
-                <button key={c.uid} role="menuitem" onClick={() => { connect({ connector: c, chainId: base.id }); setOpen(false); }} className="w-full rounded-[3px] px-3 py-2 text-left text-ink hover:bg-subtle">
-                  {c.name === "Injected" ? "Browser wallet (MetaMask, Rabby)" : c.name}
-                </button>
-              ))
-          )}
-        </div>
-      )}
+      </Button>
+      <MenuPanel open={open} align="right" className="w-64">
+        {isConnected ? (
+          <button role="menuitem" onClick={() => { disconnect(); setOpen(false); }} className={menuRow()}>
+            <IconTile icon={LogOut} /> Disconnect
+          </button>
+        ) : (
+          connectors
+            .filter((c, i, all) => all.findIndex((x) => x.name === c.name) === i)
+            .map((c) => (
+              <button key={c.uid} role="menuitem" onClick={() => { connect({ connector: c, chainId: base.id }); setOpen(false); }} className={menuRow()}>
+                <IconTile icon={c.name === "Injected" ? Wallet : Smartphone} />
+                <span className="flex-1">
+                  <span className="block">{c.name === "Injected" ? "Browser wallet" : c.name}</span>
+                  <span className="block text-xs text-muted-foreground">{c.name === "Injected" ? "MetaMask, Rabby and others" : "Extension or mobile app"}</span>
+                </span>
+              </button>
+            ))
+        )}
+      </MenuPanel>
     </div>
   );
 }

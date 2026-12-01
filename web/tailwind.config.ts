@@ -6,6 +6,8 @@ const v = (name: string) => `var(--${name})`;
 const va = (name: string) => `color-mix(in srgb, var(--${name}) calc(<alpha-value> * 100%), transparent)`;
 export default {
   content: ["./src/**/*.{ts,tsx}"],
+  // hover styles only on devices that can hover (touch keeps the press feedback)
+  future: { hoverOnlyWhenSupported: true },
   theme: {
     extend: {
       colors: {

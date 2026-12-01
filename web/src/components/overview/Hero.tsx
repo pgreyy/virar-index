@@ -1,5 +1,6 @@
 "use client";
-import Link from "next/link";
+import { Arrow, Button, ButtonLink } from "@/components/ui/button";
+import { SegmentedControl } from "@/components/ui/segmented-control";
 import { useLayoutEffect, useRef, useState } from "react";
 import { useProtocolState } from "@/components/providers";
 import { REGIME_WORD, SCORE_PCT, pairName, pct, signed, signedPct } from "@/lib/format";
@@ -10,8 +11,6 @@ type Kpi = Backtest["kpi"];
 const SCORES = [-3, -1, 1, 3] as const;
 export const BACKTEST_NOTE = "Backtested, not a promise";
 
-const primaryCta = "num inline-flex items-center rounded-[4px] bg-accent px-5 py-3 text-xs font-semibold uppercase tracking-wider text-on-accent transition-transform hover:-translate-y-0.5";
-const secondaryCta = "num inline-flex items-center rounded-[4px] border border-line-strong bg-surface px-5 py-3 text-xs font-semibold uppercase tracking-wider text-ink";
 
 function KpiStrip({ kpi, flagship }: { kpi: Kpi; flagship?: IndexState }) {
   const tile = (label: string, value: string, sub: string, tone = "text-ink") => (
@@ -69,7 +68,7 @@ function Capsule({ slot, simScore, apy, onReset }: { slot?: SlotState; simScore:
         ) : (
           <>
             <span className="font-semibold text-warn">SIMULATED</span>
-            <button onClick={onReset} className="text-accent underline underline-offset-4">Reset to live</button>
+            <Button variant="ghost" size="sm" onClick={onReset} className="h-6 px-2.5 text-[10px] text-accent">Reset to live</Button>
           </>
         )}
       </div>
@@ -117,13 +116,11 @@ function Simulator({ flagship, sel, setSel, simScore, setSim }: {
         </div>
         <span className="num whitespace-nowrap rounded-[2px] bg-subtle px-2 py-0.5 text-[11px] text-ink2">{h.join(" / ")}d</span>
       </div>
-      <div className="num no-scrollbar flex gap-1.5 overflow-x-auto text-xs lg:grid lg:grid-cols-4" role="tablist" aria-label="Flagship slots">
-        {(flagship?.slots ?? Array.from({ length: 8 }, () => null)).map((s, i) => (
-          <button key={i} role="tab" aria-selected={i === sel} onClick={() => { setSel(i); setSim(null); }} disabled={!s}
-            className={`shrink-0 rounded-[2px] px-3 py-1.5 lg:px-0 ${i === sel ? "bg-accent font-semibold text-on-accent" : "border border-line-subtle bg-canvas text-ink2"}`}>
-            {s?.stock ?? "…"}
-          </button>
-        ))}
+      <div className="no-scrollbar -mx-1 overflow-x-auto px-1">
+        <SegmentedControl ariaLabel="Flagship slots" size="sm" value={sel}
+          onChange={(i) => { setSel(i); setSim(null); }}
+          options={(flagship?.slots ?? Array.from({ length: 8 }, () => null)).map((s, i) => ({ value: i, label: s?.stock ?? "…", disabled: !s }))}
+          className="flex w-max rounded-2xl lg:grid lg:w-full lg:grid-cols-4" itemClassName="lg:w-full" />
       </div>
       <div className="space-y-2">
         <div className="num flex justify-between text-xs">
@@ -177,8 +174,8 @@ export function Hero({ kpi }: { kpi: Kpi }) {
               Virar pairs Coinbase tokenized stocks with <strong className="font-bold text-ink">ETH, cbBTC or USDC</strong>. When the stock leads, the slot holds the stock. When the rival leads, it rotates into the rival, and idle USDC earns Aave yield. The majority asset is always written first.
             </p>
             <div className="flex flex-wrap items-center gap-3 pt-1">
-              <Link href="/deposit" className={primaryCta}>Deposit USDC on Base →</Link>
-              <Link href="/rivals" className={secondaryCta}>Inspect 8 live slots</Link>
+              <ButtonLink href="/deposit" variant="primary" size="lg">Deposit USDC on Base <Arrow /></ButtonLink>
+              <ButtonLink href="/rivals" variant="secondary" size="lg">Inspect 8 live slots</ButtonLink>
             </div>
             <KpiStrip kpi={kpi} flagship={flagship} />
           </div>

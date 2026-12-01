@@ -1,5 +1,6 @@
 "use client";
 import { QueryClient, QueryClientProvider, useQuery } from "@tanstack/react-query";
+import { MotionConfig } from "framer-motion";
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from "react";
 import { WagmiProvider } from "wagmi";
 import type { ProtocolState, RebalanceEntry } from "@/lib/types";
@@ -42,7 +43,10 @@ export function Providers({ children }: { children: ReactNode }) {
   return (
     <WagmiProvider config={wagmiConfig}>
       <QueryClientProvider client={qc}>
-        <ThemeProvider>{children}</ThemeProvider>
+        {/* reduced motion: sliding indicators and menus change instantly */}
+        <MotionConfig reducedMotion="user">
+          <ThemeProvider>{children}</ThemeProvider>
+        </MotionConfig>
       </QueryClientProvider>
     </WagmiProvider>
   );

@@ -7,6 +7,7 @@ import { isAddress, type Hex } from "viem";
 import { useAccount, usePublicClient, useWriteContract } from "wagmi";
 import { base } from "wagmi/chains";
 import { WalletButton } from "@/components/chrome/WalletButton";
+import { TxButton, type TxStatus } from "@/components/ui/button";
 import { plainError } from "@/components/deposit/DepositCard";
 import { C, EXPLORER, vaultAbi } from "@/lib/contracts";
 import { pct, short, signedPct, usd } from "@/lib/format";
@@ -45,6 +46,8 @@ export function PortfolioSurface() {
   const pc = usePublicClient({ chainId: base.id });
   const { writeContractAsync } = useWriteContract();
   const [busy, setBusy] = useState<string | null>(null);
+  const [tx, setTx] = useState<{ key: string; status: TxStatus }>({ key: "", status: "idle" });
+  const statusOf = (key: string): TxStatus => (tx.key === key ? tx.status : "idle");
   const [toast, setToast] = useState<{ ok: boolean; text: string; tx?: string } | null>(null);
 
   const q = useQuery<Portfolio>({
@@ -59,18 +62,23 @@ export function PortfolioSurface() {
     },
   });
 
-  const write = async (label: string, functionName: "settle" | "claim", args: readonly unknown[]) => {
+  const write = async (label: string, functionName: "settle" | "claim", args: readonly unknown[], key: string) => {
     if (!pc || !connected) return;
     setBusy(label); setToast(null);
     try {
       const call = { address: C.VirarVault, abi: vaultAbi, functionName, args } as any;
       await pc.simulateContract({ ...call, account: connected, dataSuffix: builderSuffix });
+      setTx({ key, status: "confirm" });
       const hash: Hex = await writeContractAsync({ ...call, dataSuffix: builderSuffix, chainId: base.id });
+      setTx({ key, status: "pending" });
       const rc = await pc.waitForTransactionReceipt({ hash });
       if (rc.status !== "success") throw new Error("Transaction reverted");
+      setTx({ key, status: "success" });
+      setTimeout(() => setTx((t) => (t.key === key && t.status === "success" ? { key: "", status: "idle" } : t)), 1500);
       setToast({ ok: true, text: `${label} confirmed`, tx: hash });
       q.refetch();
     } catch (e) {
+      setTx({ key: "", status: "idle" });
       setToast({ ok: false, text: `${label} failed: ${plainError(e)}` });
     } finally { setBusy(null); }
   };
@@ -196,8 +204,8 @@ export function PortfolioSurface() {
                   <span className="flex items-center gap-3 text-ink2">
                     since {new Date(r.time * 1000).toLocaleString()} · {r.ready ? "ready to settle" : "waiting for the next price round"}
                     {r.ready && canWrite && (
-                      <button disabled={!!busy} onClick={() => write("Settle", "settle", [BigInt(r.id), 20n])}
-                        className="rounded-[3px] border border-line-strong px-2.5 py-1 text-ink disabled:opacity-40">Settle</button>
+                      <TxButton variant="outline" size="sm" status={statusOf(`settle-${r.id}`)} disabled={!!busy}
+                        onClick={() => write("Settle", "settle", [BigInt(r.id), 20n], `settle-${r.id}`)}>Settle</TxButton>
                     )}
                   </span>
                 </div>
@@ -205,8 +213,8 @@ export function PortfolioSurface() {
               <div className="flex items-center justify-between gap-3 pt-2">
                 <span>Settled and ready to claim: <strong>{usd(s.claimable)}</strong></span>
                 {!readOnly && (
-                  <button disabled={s.claimable === 0 || !!busy || !canWrite} onClick={() => write("Claim", "claim", [])}
-                    className="rounded-[3px] bg-accent px-3 py-1.5 font-semibold text-on-accent disabled:opacity-40">Claim</button>
+                  <TxButton variant="primary" size="sm" status={statusOf("claim")} disabled={s.claimable === 0 || !!busy || !canWrite}
+                    onClick={() => write("Claim", "claim", [], "claim")}>Claim</TxButton>
                 )}
               </div>
               {toast && (

@@ -1,6 +1,7 @@
 "use client";
 import { useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
+import { SegmentedControl } from "@/components/ui/segmented-control";
 import { useRebalances } from "@/components/providers";
 import { useProtocolState } from "@/components/providers";
 import { EXPLORER } from "@/lib/contracts";
@@ -219,12 +220,8 @@ export function IndexesSurface() {
           <IndexesTable data={data} sel={sel} onSel={(id) => { setSel(id); }} />
           <section className="overflow-hidden rounded-[4px] border border-line-strong bg-surface">
             <div className="num flex flex-wrap items-center justify-between gap-2 border-b border-line-subtle bg-subtle px-4 py-2 text-xs">
-              <div className="flex gap-1" role="tablist">
-                {([["matrix", "Slot matrix"], ["radar", "Flip Radar"], ["log", "Rebalance log"]] as const).map(([k, label]) => (
-                  <button key={k} role="tab" aria-selected={tab === k} onClick={() => setTab(k)}
-                    className={`rounded-[2px] px-2.5 py-1 ${tab === k ? "bg-accent font-semibold text-on-accent" : "text-ink2"}`}>{label}</button>
-                ))}
-              </div>
+              <SegmentedControl ariaLabel="View" size="sm" value={tab} onChange={setTab}
+                options={[{ value: "matrix", label: "Slot matrix" }, { value: "radar", label: "Flip Radar" }, { value: "log", label: "Rebalance log" }]} />
               {tab === "matrix" && ix && (
                 <span className="font-bold">{ix.name.toUpperCase()} ({ix.setting === "STEADY" ? "STEADY" : "HIGH OCTANE"} · {pct(ix.volTarget, 0)} VOL TARGET)</span>
               )}

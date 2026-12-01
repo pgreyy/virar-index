@@ -2,6 +2,8 @@
 import { useQuery } from "@tanstack/react-query";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useProtocolState } from "@/components/providers";
+import { Select } from "@/components/ui/menu";
+import { SegmentedControl } from "@/components/ui/segmented-control";
 import type { Backtest } from "@/lib/server/backtest";
 
 type Snapshot = { date: string; prices: Record<string, number | null>; indexes: { id: number; key: string; nav: number; tvl: number }[] };
@@ -116,12 +118,11 @@ function LiveTab({ rows, stocks, launch }: { rows: Snapshot[]; stocks: Record<st
   return (
     <>
       <div className="num flex flex-wrap items-center gap-2 text-xs">
-        <label htmlFor="live-index" className="text-muted">INDEX:</label>
-        <select id="live-index" value={id} onChange={(e) => setId(Number(e.target.value))} className="rounded-[3px] border border-line-strong bg-canvas px-2 py-1 text-ink">
-          {(idx.length ? idx : rows[0]?.indexes.map((x) => ({ id: x.id, name: x.key, setting: "STEADY" as const })) ?? []).map((x) => (
-            <option key={x.id} value={x.id}>{x.name}{"setting" in x ? ` (${x.setting === "STEADY" ? "Steady" : "High Octane"})` : ""}</option>
-          ))}
-        </select>
+        <span className="text-muted">INDEX:</span>
+        <Select ariaLabel="Index" size="sm" className="w-64" value={id} onChange={setId}
+          options={(idx.length ? idx : rows[0]?.indexes.map((x) => ({ id: x.id, name: x.key, setting: "STEADY" as const })) ?? []).map((x) => ({
+            value: x.id, label: `${x.name} (${x.setting === "STEADY" ? "Steady" : "High Octane"})`,
+          }))} />
       </div>
       <Legend series={series} fmt={fmt} note={`Live since ${launchLabel(launch)} · daily snapshots · Chainlink prices`} />
       <LineChart dates={dates} series={series} fmt={fmt} axisFmt={(v) => `$${v.toFixed(3)}`} marker={{ index: 0, text: `Live since ${launchLabel(launch)}` }}
@@ -157,23 +158,13 @@ export function Comparator({ curves, from, to, fundSize }: { curves: Backtest["c
             <h2 className="t-section mt-1">{active === "live" ? "Live NAV per share vs holding the stocks and ETH" : "Virar Flagship Steady vs buy-and-hold benchmarks"}</h2>
           </div>
           <div className="num flex flex-wrap items-center gap-3 text-xs">
-            <div className="flex gap-1 rounded-[4px] border border-line-subtle p-1" role="tablist" aria-label="Chart">
-              {(["live", "backtest"] as const).map((k) => (
-                <button key={k} role="tab" aria-selected={active === k} onClick={() => setTab(k)} disabled={k === "live" && !liveDays}
-                  className={`rounded-[2px] px-2.5 py-1 disabled:opacity-40 ${active === k ? "bg-accent text-on-accent" : "text-ink2"}`}>
-                  {k === "live" ? "Live" : "Backtest"}
-                </button>
-              ))}
-            </div>
+            <SegmentedControl ariaLabel="Chart" size="sm" value={active} onChange={setTab}
+              options={[{ value: "live", label: "Live", disabled: !liveDays }, { value: "backtest", label: "Backtest" }]} />
             {active === "backtest" && (
-              <div className="flex items-center gap-2" role="group" aria-label="Initial allocation">
+              <div className="flex items-center gap-2">
                 <span className="text-muted">INITIAL ALLOCATION:</span>
-                {CAPITALS.map((c) => (
-                  <button key={c} onClick={() => setCap(c)} aria-pressed={cap === c}
-                    className={`rounded-[2px] px-2.5 py-1 ${cap === c ? "bg-accent text-on-accent" : "border border-line-strong text-ink2"}`}>
-                    {money(c)}
-                  </button>
-                ))}
+                <SegmentedControl ariaLabel="Initial allocation" role="radiogroup" size="sm" value={cap} onChange={setCap}
+                  options={CAPITALS.map((c) => ({ value: c, label: money(c) }))} />
               </div>
             )}
           </div>

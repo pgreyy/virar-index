@@ -2,6 +2,7 @@
 import Link from "next/link";
 import { useRef } from "react";
 import { FooterWordmark } from "@/components/Logo";
+import { Button } from "@/components/ui/button";
 import { STATE_LABEL, useLiveState, useTheme } from "@/components/providers";
 import { replayIntro } from "./IntroCurtain";
 import { Sculpture } from "./Sculpture";
@@ -20,7 +21,6 @@ export function Footer() {
   const { state } = useLiveState();
   const { theme, setTheme } = useTheme();
   const band = useRef<HTMLDivElement>(null);
-  const control = "num rounded-[3px] px-3 py-1.5 text-[11px]";
   return (
     <footer className="site-footer relative mt-16 flex h-[70vh] min-h-[560px] flex-col overflow-hidden md:h-screen md:min-h-[680px]"
       style={{ background: "var(--ft-bg)", color: "var(--ft-link)", transition: "background-color var(--dur-polarity) var(--ease-standard)" }}>
@@ -46,12 +46,12 @@ export function Footer() {
             </div>
             <div className="num flex flex-col items-start gap-3 text-[11px] sm:items-end" style={{ color: "var(--ft-muted)" }}>
               <span className="inline-flex items-center gap-2" style={{ color: "var(--ft-link)" }}><Dot state={state} />{STATE_LABEL[state]}</span>
-              <button onClick={() => setTheme(theme === "dark" ? "light" : "dark")} className={control}
-                style={{ border: "1px solid var(--ft-control)", color: "var(--ft-link)" }}
+              <Button variant="outline" size="sm" onClick={() => setTheme(theme === "dark" ? "light" : "dark")}
+                style={{ borderColor: "var(--ft-control)", color: "var(--ft-link)" }}
                 aria-label={`Switch to ${theme === "dark" ? "light" : "dark"} mode`}>
                 {theme === "dark" ? "☀ Light mode" : "☾ Dark mode"}
-              </button>
-              <button onClick={replayIntro} className="num text-[11px] underline-offset-4 hover:underline" style={{ color: "var(--ft-muted)" }}>↺ Replay intro</button>
+              </Button>
+              <Button variant="ghost" size="sm" onClick={replayIntro} style={{ color: "var(--ft-muted)" }}>↺ Replay intro</Button>
               <span>© 2026 Virar Index</span>
             </div>
           </div>

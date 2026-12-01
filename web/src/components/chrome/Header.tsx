@@ -4,6 +4,7 @@ import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { BookOpen, FileCode2, Grid3x3, LayoutList, Library, Radar, ScrollText, ShieldAlert } from "lucide-react";
 import { Lockup } from "@/components/Logo";
+import { Button } from "@/components/ui/button";
 import { DropdownNavigation, type NavItem } from "@/components/ui/dropdown-navigation";
 import { STATE_LABEL, useLiveState, useTheme } from "@/components/providers";
 import { Dot } from "./Ticker";
@@ -86,9 +87,9 @@ function MenuSheet({ open, onClose, active }: { open: boolean; onClose: () => vo
       <div className="flex-1" onClick={onClose} aria-hidden="true" />
       <div className="num space-y-4 border-t border-line-subtle pt-6 text-xs" onClick={(e) => e.stopPropagation()}>
         <div className="flex items-center gap-2 text-ink"><Dot state={state} />{STATE_LABEL[state]}</div>
-        <button onClick={() => setTheme(theme === "dark" ? "light" : "dark")} className="rounded-[3px] border border-line-strong px-3 py-2 text-ink">
+        <Button variant="outline" onClick={() => setTheme(theme === "dark" ? "light" : "dark")}>
           {theme === "dark" ? "☀ Light mode" : "☾ Dark mode"}
-        </button>
+        </Button>
       </div>
     </div>
   );
@@ -112,14 +113,14 @@ export function Header() {
             activeId={NAV_ITEMS.find((n) => active(n.href.startsWith("/docs") ? "/docs" : n.href))?.id ?? null} />
           <div className="flex shrink-0 items-center gap-2">
             <WalletButton />
-            <button ref={button} onClick={() => setOpen((o) => !o)} aria-expanded={open} aria-controls="mobile-menu" aria-label={open ? "Close menu" : "Open menu"}
-              className="num flex h-9 w-9 items-center justify-center rounded-[4px] border border-line-strong text-ink md:hidden">
+            <Button ref={button} variant="outline" onClick={() => setOpen((o) => !o)} aria-expanded={open} aria-controls="mobile-menu" aria-label={open ? "Close menu" : "Open menu"}
+              className="h-9 w-9 px-0 text-ink md:hidden">
               <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">
                 {open
                   ? <path d="M3 3L13 13M13 3L3 13" stroke="currentColor" strokeWidth="1.6" />
                   : <path d="M2 4H14M2 8H14M2 12H14" stroke="currentColor" strokeWidth="1.6" />}
               </svg>
-            </button>
+            </Button>
           </div>
         </div>
       </header>

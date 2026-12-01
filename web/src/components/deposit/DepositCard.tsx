@@ -1,5 +1,8 @@
 "use client";
 import { useQuery } from "@tanstack/react-query";
+import { Button, TxButton, type TxStatus } from "@/components/ui/button";
+import { Select } from "@/components/ui/menu";
+import { SegmentedControl } from "@/components/ui/segmented-control";
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { BaseError, ContractFunctionRevertedError, UserRejectedRequestError, formatUnits, parseUnits, type Address, type Hex } from "viem";
@@ -51,6 +54,7 @@ export function DepositCard() {
   const [amount, setAmount] = useState("");
   const [maxShares, setMaxShares] = useState(false);
   const [busy, setBusy] = useState<string | null>(null);
+  const [status, setStatus] = useState<TxStatus>("idle");
   const [toast, setToast] = useState<Toast>(null);
   const [attested, setAttested] = useState(false);
   const ix = st?.indexes.find((x) => x.id === id);
@@ -129,13 +133,18 @@ export function DepositCard() {
     setToast(null);
     try {
       await pc.simulateContract({ ...(args as any), account: address, dataSuffix: builderSuffix });
+      setStatus("confirm");
       const hash: Hex = await writeContractAsync({ ...(args as any), dataSuffix: builderSuffix, chainId: base.id });
+      setStatus("pending");
       const rc = await pc.waitForTransactionReceipt({ hash });
       if (rc.status !== "success") throw new Error("Transaction reverted");
+      setStatus("success");
+      setTimeout(() => setStatus((s) => (s === "success" ? "idle" : s)), 1500);
       setToast({ kind: "ok", text: `${label} confirmed`, tx: hash });
       reads.refetch(); shareBalQ.refetch();
       return true;
     } catch (e) {
+      setStatus("idle");
       setToast({ kind: "err", text: `${label} failed: ${plainError(e)}` });
       return false;
     } finally {
@@ -163,7 +172,7 @@ export function DepositCard() {
   const disabled = !isConnected || wrongChain || !!busy || assetsIn === 0n && !(mode === "REDEEM" && maxShares && shareBal > 0n)
     || blockedUS || (needAttest) || overCap || overBal;
   const label = !isConnected ? "Connect a wallet" : wrongChain ? "Switch to Base" : blockedUS ? "Not available in the US"
-    : busy ? `${busy}…` : mode === "DEPOSIT" ? (needApprove ? "Approve USDC, then deposit" : queued ? "Request deposit" : "Deposit")
+    : mode === "DEPOSIT" ? (needApprove ? "Approve USDC, then deposit" : queued ? "Request deposit" : "Deposit")
     : queued ? "Request redeem" : "Redeem";
 
   const row = (k: string, v: React.ReactNode, tone = "text-ink") => (
@@ -178,27 +187,20 @@ export function DepositCard() {
             <div className="t-eyebrow text-[10px]">SHARED BASE VAULT</div>
             <h2 className="font-display text-xl font-bold">Deposit / Redeem USDC</h2>
           </div>
-          <div className="num flex gap-1 text-xs" role="tablist">
-            {(["DEPOSIT", "REDEEM"] as const).map((m) => (
-              <button key={m} role="tab" aria-selected={mode === m} onClick={() => { setMode(m); setAmount(""); setMaxShares(false); setToast(null); }}
-                className={`rounded-[2px] px-2.5 py-1 ${mode === m ? "bg-accent font-semibold text-on-accent" : "text-ink2"}`}>
-                {m === "DEPOSIT" ? "Deposit" : "Redeem"}
-              </button>
-            ))}
-          </div>
+          <SegmentedControl ariaLabel="Action" size="sm" value={mode}
+            onChange={(m) => { setMode(m); setAmount(""); setMaxShares(false); setToast(null); }}
+            options={[{ value: "DEPOSIT", label: "Deposit" }, { value: "REDEEM", label: "Redeem" }]} />
         </div>
 
         <div className="num space-y-3 text-xs">
           <div>
-            <label htmlFor="index" className="t-label mb-1 block">Index</label>
-            <select id="index" value={id} onChange={(e) => { setId(Number(e.target.value)); setMaxShares(false); }}
-              className="w-full rounded-[3px] border border-line-strong bg-canvas px-3 py-2.5 text-ink">
-              {(st?.indexes ?? []).map((x) => (
-                <option key={x.id} value={x.id}>
-                  {x.name} ({x.setting === "STEADY" ? "Steady" : "High Octane"} · {Math.round(x.volTarget * 100)}% vol · {usd(x.navPerShare, 4)} NAV)
-                </option>
-              ))}
-            </select>
+            <div className="t-label mb-1">Index</div>
+            <Select ariaLabel="Index" value={id} onChange={(v) => { setId(v); setMaxShares(false); }}
+              options={(st?.indexes ?? []).map((x) => ({
+                value: x.id,
+                label: `${x.name} (${x.setting === "STEADY" ? "Steady" : "High Octane"})`,
+                hint: `${Math.round(x.volTarget * 100)}% vol target · NAV ${usd(x.navPerShare, 4)} · cap ${usd(x.cap, 0)}`,
+              }))} />
           </div>
           <div>
             <div className="mb-1 flex justify-between text-[10px] text-muted">
@@ -209,12 +211,12 @@ export function DepositCard() {
               <input id="amount" inputMode="decimal" placeholder="0.00" value={amount}
                 onChange={(e) => { setAmount(e.target.value.replace(/[^0-9.]/g, "")); setMaxShares(false); }}
                 className="w-full rounded-[3px] border border-line-strong bg-canvas px-3 py-2.5 text-base font-bold text-ink" />
-              <button disabled={!isConnected}
+              <Button variant="outline" disabled={!isConnected} className="h-auto"
                 onClick={() => {
                   if (mode === "DEPOSIT") setAmount(formatUnits(usdcBal, 6));
                   else { setAmount(Number(formatUnits((shareBal * navPs) / 10n ** 18n, 18)).toFixed(6)); setMaxShares(true); }
                 }}
-                className="rounded-[3px] border border-line-strong px-3 font-semibold text-ink2 disabled:opacity-50">MAX</button>
+                >MAX</Button>
             </div>
           </div>
 
@@ -239,10 +241,9 @@ export function DepositCard() {
           )}
           {blockedUS && <p className="text-[11px] text-warn">Deposits are not available to visitors from the United States.</p>}
 
-          <button onClick={submit} disabled={disabled}
-            className="w-full rounded-[4px] bg-accent py-3 font-semibold uppercase tracking-wider text-on-accent transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50">
+          <TxButton status={status} variant="primary" size="lg" className="w-full" onClick={submit} disabled={disabled}>
             {label}
-          </button>
+          </TxButton>
           {overCap && <p className="text-[11px] text-warn">Above the remaining cap of {usd(capRemaining)}.</p>}
           {overBal && assetsIn > 0n && <p className="text-[11px] text-warn">Amount is above your balance.</p>}
 

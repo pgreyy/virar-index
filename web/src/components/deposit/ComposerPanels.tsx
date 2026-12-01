@@ -1,3 +1,4 @@
+import { Button } from "@/components/ui/button";
 // Batch 5 wires these panels. Until then they show the layout with a disabled input and no output.
 export function ComposerPanels() {
   return (
@@ -14,7 +15,7 @@ export function ComposerPanels() {
           <label className="sr-only" htmlFor="composer">Strategy request</label>
           <input id="composer" disabled placeholder="Describe an index, for example: AI stocks vs ETH, Steady settings"
             className="flex-1 cursor-not-allowed rounded-[3px] border border-line-strong bg-canvas px-3 py-2.5 text-ink2 opacity-70" />
-          <button disabled className="cursor-not-allowed rounded-[3px] bg-accent px-4 py-2.5 font-semibold text-on-accent opacity-50">Compile spec</button>
+          <Button variant="primary" disabled>Compile spec</Button>
         </div>
         <div className="num rounded-[3px] border border-dashed border-line-subtle bg-canvas p-4 text-xs text-muted">
           Coming in the next release. Specs will be checked against the same guardrails as the live indexes before any backtest runs.

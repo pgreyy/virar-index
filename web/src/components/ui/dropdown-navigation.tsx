@@ -9,6 +9,8 @@ import { AnimatePresence, motion } from "framer-motion";
 import { ChevronDown } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useId, useState, type ElementType } from "react";
+import { MENU_MOTION } from "@/components/ui/menu";
+import { INDICATOR_SPRING } from "@/components/ui/segmented-control";
 import { cn } from "@/lib/utils";
 
 export type NavSubItem = { label: string; description: string; icon: ElementType; href: string };
@@ -52,7 +54,8 @@ export function DropdownNavigation({ navItems, activeId, className }: { navItems
                 aria-expanded={navItem.subMenus ? open : undefined}
                 aria-controls={navItem.subMenus ? menuId : undefined}
                 className={cn(
-                  "group relative flex cursor-pointer items-center justify-center gap-1 whitespace-nowrap px-4 py-1.5 text-sm transition-colors duration-300",
+                  "group relative flex cursor-pointer items-center justify-center gap-1 whitespace-nowrap rounded-full px-4 py-1.5 text-sm transition-[color,transform] duration-150 active:scale-[0.97] active:duration-100 motion-reduce:active:scale-100",
+                  "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-canvas",
                   activeId === navItem.id ? "font-medium text-foreground" : "text-muted-foreground hover:text-foreground",
                 )}
               >
@@ -63,7 +66,7 @@ export function DropdownNavigation({ navItems, activeId, className }: { navItems
                 )}
                 {pillOn === navItem.id && (
                   <motion.div layoutId={`${uid}-hover-bg`} className="absolute inset-0 size-full bg-primary/10" style={{ borderRadius: 99 }}
-                    transition={{ type: "spring", stiffness: 500, damping: 40 }} />
+                    transition={INDICATOR_SPRING} />
                 )}
               </Link>
 
@@ -74,10 +77,7 @@ export function DropdownNavigation({ navItems, activeId, className }: { navItems
                       className="w-max border border-border bg-popover p-4"
                       style={{ borderRadius: 16, boxShadow: "var(--shadow-popover)" }}
                       layoutId={`${uid}-menu`}
-                      initial={{ opacity: 0, y: -4 }}
-                      animate={{ opacity: 1, y: 0 }}
-                      exit={{ opacity: 0, y: -4 }}
-                      transition={{ duration: 0.18 }}
+                      {...MENU_MOTION}
                     >
                       <div className="flex w-fit shrink-0 space-x-9 overflow-hidden">
                         {navItem.subMenus!.map((sub) => (
@@ -88,7 +88,8 @@ export function DropdownNavigation({ navItems, activeId, className }: { navItems
                                 const Icon = item.icon;
                                 return (
                                   <li key={item.label}>
-                                    <Link href={item.href} onClick={() => setOpenMenu(null)} className="group flex items-start space-x-3">
+                                    <Link href={item.href} onClick={() => setOpenMenu(null)}
+                                      className="group -m-2 flex items-start space-x-3 rounded-xl p-2 transition-colors duration-150 hover:bg-primary/10 focus-visible:bg-primary/10 focus-visible:outline-none motion-reduce:transition-none">
                                       <div className="flex size-9 shrink-0 items-center justify-center rounded-md border border-border text-foreground transition-colors duration-300 group-hover:bg-accent group-hover:text-accent-foreground">
                                         <Icon className="h-5 w-5 flex-none" aria-hidden="true" />
                                       </div>
