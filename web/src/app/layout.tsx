@@ -6,7 +6,9 @@ import { Footer } from "@/components/chrome/Footer";
 import { Header } from "@/components/chrome/Header";
 import { IntroCurtain } from "@/components/chrome/IntroCurtain";
 import { Ticker } from "@/components/chrome/Ticker";
+import { Hydrate } from "@/components/hydrate";
 import { Providers } from "@/components/providers";
+import { cachedRebalances, cachedState } from "@/lib/server/cached";
 import { tokenCss } from "@/lib/tokens";
 
 const syne = Syne({ subsets: ["latin"], weight: ["600", "700", "800"], variable: "--f-syne", display: "swap" });
@@ -15,11 +17,25 @@ const jetbrains = JetBrains_Mono({ subsets: ["latin"], weight: ["400", "500", "6
 const spaceMono = Space_Mono({ subsets: ["latin"], weight: ["400", "700"], variable: "--f-spacemono", display: "swap" });
 
 const SITE = "https://virar.greyy.cc";
+// every page is re-rendered with fresh live data at most once a minute
+export const revalidate = 60;
+export const maxDuration = 60;
 export const metadata: Metadata = {
   metadataBase: new URL(SITE),
   title: "Virar Index · Stock-vs-crypto pair indexes on Base",
   description: "Pair indexes of Coinbase tokenized stocks against ETH, cbBTC or USDC on Base. Each slot holds the stock while it leads its rival and rotates into the rival when it does not.",
-  openGraph: { title: "Virar Index", description: "Stock-vs-crypto pair indexes on Base", url: SITE, siteName: "Virar Index" },
+  openGraph: {
+    title: "Virar Index · Stock-vs-crypto pair indexes on Base",
+    description: "Every stock picks its strongest rival: six onchain indexes on Base pairing Coinbase tokenized stocks with ETH, cbBTC or USDC.",
+    url: SITE, siteName: "Virar Index", type: "website",
+    images: [{ url: "/social-preview.png", width: 1280, height: 640, alt: "Virar Index. Every stock picks its strongest rival." }],
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: "Virar Index · Stock-vs-crypto pair indexes on Base",
+    description: "Every stock picks its strongest rival: six onchain indexes on Base pairing Coinbase tokenized stocks with ETH, cbBTC or USDC.",
+    images: [{ url: "/social-preview.png", alt: "Virar Index. Every stock picks its strongest rival." }],
+  },
 };
 
 const SHOW_INTRO = process.env.NEXT_PUBLIC_SHOW_INTRO !== "false";
@@ -45,6 +61,8 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       </head>
       <body>
         <Providers>
+          {/* live state and rebalance log rendered into the first HTML (crawlers, agents); the client keeps refreshing */}
+          <Hydrate queries={[{ key: ["state"], load: cachedState }, { key: ["rebalances"], load: cachedRebalances }]}>
           <div className="film-grain" aria-hidden="true" />
           <IntroCurtain />
           {/* header and ticker stick together as one unit; the header's bottom border is the hairline between them */}
@@ -54,6 +72,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
           </div>
           <main id="top">{children}</main>
           <Footer />
+          </Hydrate>
         </Providers>
       </body>
     </html>

@@ -1,8 +1,9 @@
-export const pct = (x: number | null | undefined, d = 1) => (x == null || !Number.isFinite(x) ? "–" : `${(x * 100).toFixed(d)}%`);
+// "n/a" when a value does not exist yet (for example a 7-day return before 7 days of history)
+export const pct = (x: number | null | undefined, d = 1) => (x == null || !Number.isFinite(x) ? "n/a" : `${(x * 100).toFixed(d)}%`);
 export const signedPct = (x: number | null | undefined, d = 1) =>
-  x == null || !Number.isFinite(x) ? "–" : `${x >= 0 ? "+" : "−"}${Math.abs(x * 100).toFixed(d)}%`;
+  x == null || !Number.isFinite(x) ? "n/a" : `${x >= 0 ? "+" : "−"}${Math.abs(x * 100).toFixed(d)}%`;
 export const usd = (x: number | null | undefined, d = 2) =>
-  x == null || !Number.isFinite(x) ? "–" : `$${x.toLocaleString("en-US", { minimumFractionDigits: d, maximumFractionDigits: d })}`;
+  x == null || !Number.isFinite(x) ? "n/a" : `$${x.toLocaleString("en-US", { minimumFractionDigits: d, maximumFractionDigits: d })}`;
 export const usdK = (x: number) => (x >= 1000 ? `$${(x / 1000).toLocaleString("en-US", { maximumFractionDigits: 1 })}k` : usd(x, 0));
 export const short = (a: string) => `${a.slice(0, 6)}…${a.slice(-4)}`;
 export const signed = (n: number) => (n > 0 ? `+${n}` : `${n}`);
