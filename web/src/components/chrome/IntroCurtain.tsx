@@ -12,7 +12,7 @@ import { LogoMark } from "@/components/Logo";
 import { SHOW_INTRO } from "@/components/providers";
 import { buildSculpture, ease, loadThree, materialsFor, rad, sweepLight } from "@/components/sculpture/build";
 import { buildWater } from "@/components/sculpture/water";
-import { BASELINE_FRACTION, LETTERS, RIVER_DONE_AT, RiverWordmark, landAt } from "./RiverWordmark";
+import { BASELINE_FRACTION, LETTERS, RIVER_DONE_AT, RiverWordmark, VB, landAt } from "./RiverWordmark";
 
 const HOLD_MS = 1500, LIFT_MS = 600;
 // the wordmark's river landing (RiverWordmark) finishes at RIVER_DONE_AT; the hold starts there
@@ -90,7 +90,7 @@ function Run({ onDone }: { onDone: () => void }) {
         const slot = toWorld(r.left + r.width / 2, r.top + (r.height * 22.45) / 44);
         base = portrait ? slot : { x: slot.x, y: -EYE + halfH * 0.9 }; // landscape: hull slightly in the water
         const impacts = [{ x: base.x, z: 0, t0: SETTLE_MS / 1000, amp: 2.2 }];
-        if (wr) LETTERS.forEach((l, i) => impacts.push({ x: toWorld(wr.left + ((l.cx - 56) / 183.4) * wr.width, 0).x, z: 0, t0: landAt(i) / 1000, amp: 0.75 }));
+        if (wr) LETTERS.forEach((l, i) => impacts.push({ x: toWorld(wr.left + ((l.cx - VB.x) / VB.w) * wr.width, 0).x, z: 0, t0: landAt(i) / 1000, amp: 0.75 }));
         water.setImpacts(impacts);
       };
       frameTo();

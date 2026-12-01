@@ -13,20 +13,25 @@
 //         into the real crossbar path (last 150 ms)
 // Under reduced motion: the complete wordmark, static.
 import { useEffect, useRef } from "react";
-import { WORD, mapped } from "@/components/Logo";
+import { LETTER_DX, WORD, WORD_BOUNDS, mapped } from "@/components/Logo";
 
-// outer (viewBox) coordinates
-const VB = { x: 56, y: -12, w: 183.4, h: 62 }; // letters span y 10 to 40; room above for the drop, below for the splash
+// Positions come from the wordmark file: the letters group sits at translate(56, 1) and each letter carries the file's
+// tracking offset (LETTER_DX), so the landed letters sit exactly where virar-wordmark.svg draws them.
+const GX = 56; // the letters group's x translate (outer = inner + 56)
+// outer (viewBox) coordinates: the letters' bounds plus a 4-unit margin; room above for the drop, below for the splash
+export const VB = { x: GX + WORD_BOUNDS.x0 - 4, y: -12, w: WORD_BOUNDS.x1 - WORD_BOUNDS.x0 + 8, h: 62 };
 const BASE_Y = 40; // letter baseline (outer)
-const PX = 175.4 / 560; // user units per CSS pixel at a typical wordmark width
+const PX = VB.w / 560; // user units per CSS pixel at a typical wordmark width
 const DROP = 60 * PX, OVERSHOOT = 4 * PX;
-/** Letter centers in outer x (used by IntroCurtain to place the water impacts). */
+/** Letter centers in outer x, from the file's letter centers plus its tracking offsets (used for the water impacts). */
 export const LETTERS = [
-  { id: "V", cx: 76.3 }, { id: "I", cx: 105.7 }, { id: "R1", cx: 137 }, { id: "A", cx: 179.4 }, { id: "R2", cx: 220 },
+  { id: "V", cx: GX + 20.3 + LETTER_DX.v }, { id: "I", cx: GX + 49.7 + LETTER_DX.i }, { id: "R1", cx: GX + 81 + LETTER_DX.r1 },
+  { id: "A", cx: GX + 123.4 + LETTER_DX.a }, { id: "R2", cx: GX + 164 + LETTER_DX.r2 },
 ] as const;
-// inside the letters group (inner coordinates = outer minus (56, 1))
-const A_X = 123.4, WATER_IN = BASE_Y - 1 + 0.6;
-const SWOOSH = "M122.6 40.4 C 116.6 39.2, 109.2 35.4, 112.3 31.1 L 133.1 27.3"; // ends on the crossbar's centerline
+// inside the letters group (inner coordinates = outer minus (56, 1)); the splash and crossbar follow the A's offset
+const A_X = 123.4 + LETTER_DX.a, WATER_IN = BASE_Y - 1 + 0.6;
+const sx = (x: number) => (x + LETTER_DX.bar).toFixed(2);
+const SWOOSH = `M${sx(122.6)} 40.4 C ${sx(116.6)} 39.2, ${sx(109.2)} 35.4, ${sx(112.3)} 31.1 L ${sx(133.1)} 27.3`; // ends on the crossbar's centerline
 
 export const RIVER = { DROP_AT: 1300, STAGGER: 110, FALL: 320, SETTLE: 300, SPLASH_DELAY: 40, SWOOSH: 400 };
 const LAST_LAND = RIVER.DROP_AT + 4 * RIVER.STAGGER + RIVER.FALL;
@@ -96,12 +101,13 @@ export function RiverWordmark({ reduced }: { reduced: boolean }) {
     <svg ref={root} viewBox={`${VB.x} ${VB.y} ${VB.w} ${VB.h}`} className="block h-auto w-full overflow-visible" style={mapped}
       xmlns="http://www.w3.org/2000/svg" role="img" aria-label="VIRAR">
       <g transform="translate(56, 1)">
-        <g className="rw-V" opacity="0"><path d={WORD.v} fill={ink} /></g>
-        <g className="rw-I" opacity="0"><rect x="46" y="9" width="7.4" height="30" rx="1" fill={ink} /></g>
-        <g className="rw-R1" opacity="0"><path d={WORD.r1} fill={ink} /></g>
-        <g className="rw-A" opacity="0"><path d={WORD.a} fill={ink} /></g>
-        <g className="rw-R2" opacity="0"><path d={WORD.r2} fill={ink} /></g>
-        <path className="rw-bar" d={WORD.bar} fill={accent} opacity="0" />
+        {/* outer group: the falling motion (set per frame); inner group: the file's tracking offset */}
+        <g className="rw-V" opacity="0"><g transform={`translate(${LETTER_DX.v},0)`}><path d={WORD.v} fill={ink} /></g></g>
+        <g className="rw-I" opacity="0"><g transform={`translate(${LETTER_DX.i},0)`}><rect x="46" y="9" width="7.4" height="30" rx="1" fill={ink} /></g></g>
+        <g className="rw-R1" opacity="0"><g transform={`translate(${LETTER_DX.r1},0)`}><path d={WORD.r1} fill={ink} /></g></g>
+        <g className="rw-A" opacity="0"><g transform={`translate(${LETTER_DX.a},0)`}><path d={WORD.a} fill={ink} /></g></g>
+        <g className="rw-R2" opacity="0"><g transform={`translate(${LETTER_DX.r2},0)`}><path d={WORD.r2} fill={ink} /></g></g>
+        <path className="rw-bar" d={WORD.bar} transform={`translate(${LETTER_DX.bar},0)`} fill={accent} opacity="0" />
         {Array.from({ length: 7 }, (_, k) => (
           <circle key={k} className="rw-drop" cx={A_X + (k - 3) * 0.8} cy={WATER_IN} r={0.55} fill={accent} opacity="0" />
         ))}
