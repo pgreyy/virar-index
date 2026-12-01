@@ -1,5 +1,6 @@
 "use client";
 import { useQuery } from "@tanstack/react-query";
+import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { BaseError, ContractFunctionRevertedError, UserRejectedRequestError, formatUnits, parseUnits, type Address, type Hex } from "viem";
 import { useAccount, usePublicClient, useReadContracts, useWriteContract } from "wagmi";
@@ -24,7 +25,7 @@ const REASONS: Record<string, string> = {
   ERC20InsufficientBalance: "Balance too low",
 };
 
-function plainError(e: unknown): string {
+export function plainError(e: unknown): string {
   if (e instanceof BaseError) {
     if (e.walk((x) => x instanceof UserRejectedRequestError)) return "Rejected in wallet";
     const rev = e.walk((x) => x instanceof ContractFunctionRevertedError) as ContractFunctionRevertedError | null;
@@ -92,33 +93,6 @@ export function DepositCard() {
   });
   const shareBal = (shareBalQ.data?.[0]?.result as bigint | undefined) ?? 0n;
 
-  // the wallet's unsettled queue requests across all indexes
-  const queue = useQuery({
-    queryKey: ["queue", address],
-    enabled: !!address && !!pc && !!st,
-    refetchInterval: 60_000,
-    queryFn: async () => {
-      const out: { id: number; name: string; index: number; kind: "Deposit" | "Redeem"; amount: string; time: number }[] = [];
-      for (const x of st!.indexes) {
-        const [head, len] = await Promise.all([
-          pc!.readContract({ address: C.VirarVault, abi: vaultAbi, functionName: "queueHead", args: [BigInt(x.id)] }),
-          pc!.readContract({ address: C.VirarVault, abi: vaultAbi, functionName: "queueLength", args: [BigInt(x.id)] }),
-        ]);
-        for (let i = head; i < len; i++) {
-          const q = await pc!.readContract({ address: C.VirarVault, abi: vaultAbi, functionName: "request", args: [BigInt(x.id), i] });
-          if (q.receiver.toLowerCase() !== address!.toLowerCase()) continue;
-          out.push({
-            id: x.id, name: `${x.name} (${x.setting === "STEADY" ? "Steady" : "High Octane"})`, index: Number(i),
-            kind: q.kind === 0 ? "Deposit" : "Redeem",
-            amount: q.kind === 0 ? `${formatUnits(q.amount, 6)} USDC` : `${Number(formatUnits(q.amount, 18)).toFixed(4)} shares`,
-            time: Number(q.time),
-          });
-        }
-      }
-      return out;
-    },
-  });
-
   // quote
   const open = !!instant?.[0];
   const offBps = Number(instant?.[1] ?? 0n);
@@ -159,7 +133,7 @@ export function DepositCard() {
       const rc = await pc.waitForTransactionReceipt({ hash });
       if (rc.status !== "success") throw new Error("Transaction reverted");
       setToast({ kind: "ok", text: `${label} confirmed`, tx: hash });
-      reads.refetch(); shareBalQ.refetch(); queue.refetch();
+      reads.refetch(); shareBalQ.refetch();
       return true;
     } catch (e) {
       setToast({ kind: "err", text: `${label} failed: ${plainError(e)}` });
@@ -282,23 +256,10 @@ export function DepositCard() {
         </div>
       </div>
 
-      {isConnected && (
-        <div className="num space-y-2 rounded-[4px] border border-line-subtle bg-surface p-4 text-xs">
-          <div className="font-bold">YOUR QUEUED REQUESTS</div>
-          {queue.data?.length ? queue.data.map((q) => (
-            <div key={`${q.id}-${q.index}`} className="flex justify-between gap-3 border-b border-line-subtle py-1.5 last:border-0">
-              <span>{q.kind} · {q.name}</span>
-              <span className="text-ink2">{q.amount} · pending since {new Date(q.time * 1000).toLocaleString()}</span>
-            </div>
-          )) : <p className="text-muted">{queue.isLoading ? "Reading the queue…" : "No pending requests."}</p>}
-          <div className="flex items-center justify-between gap-3 pt-2">
-            <span>Settled and ready to claim: <strong>{usd(Number(formatUnits(claimable, 6)))}</strong></span>
-            <button disabled={claimable === 0n || !!busy || wrongChain}
-              onClick={() => run("Claim", { address: C.VirarVault, abi: vaultAbi, functionName: "claim", args: [] })}
-              className="rounded-[3px] bg-accent px-3 py-1.5 font-semibold text-on-accent disabled:opacity-40">Claim</button>
-          </div>
-        </div>
-      )}
+      <p className="num text-xs text-ink2">
+        Pending requests and settled redemptions to claim{claimable > 0n ? ` (${usd(Number(formatUnits(claimable, 6)))} ready)` : ""} are on your{" "}
+        <Link href="/portfolio#pending" className="text-accent underline underline-offset-4">Portfolio</Link>.
+      </p>
     </div>
   );
 }

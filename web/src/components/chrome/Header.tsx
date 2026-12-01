@@ -11,6 +11,7 @@ export const NAV = [
   { href: "/", label: "Overview" },
   { href: "/indexes", label: "Indexes" },
   { href: "/rivals", label: "Rivals" },
+  { href: "/portfolio", label: "Portfolio" },
   { href: "/deposit", label: "Deposit" },
   { href: "/docs", label: "Docs" },
 ];

@@ -39,6 +39,9 @@ export const vaultAbi = parseAbi([
   "function redeem(uint256 id, uint256 shares, address receiver) returns (uint256 assets)",
   "function requestRedeem(uint256 id, uint256 shares, address receiver) returns (uint256 index)",
   "function claim() returns (uint256 amount)",
+  "function settle(uint256 id, uint256 maxCount) returns (uint256 done)",
+  "function assetsOf(uint256 id) view returns (address[])",
+  "function holdings(uint256 id, address token) view returns (uint256)",
   "error NotOpen(uint256 id)",
   "error NotInSession(uint256 id)",
   "error CapExceeded(uint256 navAfter, uint256 cap)",
@@ -51,10 +54,22 @@ export const vaultAbi = parseAbi([
   "error ERC20InsufficientAllowance(address spender, uint256 allowance, uint256 needed)",
 ]);
 
+/** Vault events a wallet's history is built from. */
+export const vaultEventsAbi = parseAbi([
+  "event Deposit(uint256 indexed id, address indexed sender, address indexed receiver, uint256 assets, uint256 shares)",
+  "event Redeem(uint256 indexed id, address indexed owner, address indexed receiver, uint256 assets, uint256 shares)",
+  "event DepositRequested(uint256 indexed id, uint256 index, address indexed receiver, uint256 assets)",
+  "event RedeemRequested(uint256 indexed id, uint256 index, address indexed receiver, uint256 shares)",
+  "event RequestRefunded(uint256 indexed id, uint256 index, address indexed receiver, uint256 assets)",
+  "event Claimed(address indexed receiver, uint256 assets)",
+  "event Harvested(address indexed token, uint256 amount)",
+]);
+
 export const oracleAbi = parseAbi([
   "function feedsLive(uint256 id) view returns (bool)",
   "function lastUpdate(uint256 id) view returns (uint64)",
   "function regime(uint256 id, uint256 slot) view returns (uint256 stockWeight, uint8 partner, uint256 partnerWeight, uint256 stockShareBps)",
+  "function feedsUpdatedAfter(uint256 id, uint256 ts) view returns (bool)",
 ]);
 
 export const registryAbi = parseAbi([
@@ -82,6 +97,7 @@ export const erc20Abi = parseAbi([
   "function allowance(address owner, address spender) view returns (uint256)",
   "function approve(address spender, uint256 amount) returns (bool)",
   "function totalSupply() view returns (uint256)",
+  "function decimals() view returns (uint8)",
 ]);
 
 /** Display names of the six indexes, by deployment key. */
