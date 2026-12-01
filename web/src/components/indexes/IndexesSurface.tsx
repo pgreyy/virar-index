@@ -1,4 +1,5 @@
 "use client";
+import { useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
 import { useRebalances } from "@/components/providers";
 import { useProtocolState } from "@/components/providers";
@@ -200,7 +201,10 @@ function RebalanceLog() {
 export function IndexesSurface() {
   const { data, error } = useProtocolState();
   const [sel, setSel] = useState(0);
+  // ?tab=matrix|radar|log (the header's Indexes menu links straight to a tab)
+  const param = useSearchParams().get("tab");
   const [tab, setTab] = useState<"matrix" | "radar" | "log">("matrix");
+  useEffect(() => { if (param === "matrix" || param === "radar" || param === "log") setTab(param); }, [param]);
   const ix = data?.indexes.find((x) => x.id === sel);
   return (
     <div className="mx-auto max-w-page space-y-10 px-4 py-10 sm:px-6">

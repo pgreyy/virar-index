@@ -2,19 +2,47 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
+import { BookOpen, FileCode2, Grid3x3, LayoutList, Library, Radar, ScrollText, ShieldAlert } from "lucide-react";
 import { Lockup } from "@/components/Logo";
+import { DropdownNavigation, type NavItem } from "@/components/ui/dropdown-navigation";
 import { STATE_LABEL, useLiveState, useTheme } from "@/components/providers";
 import { Dot } from "./Ticker";
 import { WalletButton } from "./WalletButton";
 
-export const NAV = [
-  { href: "/", label: "Overview" },
-  { href: "/indexes", label: "Indexes" },
-  { href: "/rivals", label: "Rivals" },
-  { href: "/portfolio", label: "Portfolio" },
-  { href: "/deposit", label: "Deposit" },
-  { href: "/docs", label: "Docs" },
+export const NAV_ITEMS: NavItem[] = [
+  { id: 1, label: "Overview", href: "/" },
+  {
+    id: 2, label: "Indexes", href: "/indexes",
+    subMenus: [
+      { title: "Indexes", items: [
+        { label: "All indexes", description: "NAV, TVL and regime of all six", icon: LayoutList, href: "/indexes" },
+        { label: "Slot matrix", description: "Votes, weights, distance to flip", icon: Grid3x3, href: "/indexes?tab=matrix" },
+      ] },
+      { title: "Signals", items: [
+        { label: "Flip Radar", description: "Every slot's votes at a glance", icon: Radar, href: "/indexes?tab=radar" },
+        { label: "Rebalance log", description: "Netted trades and cost vs Chainlink", icon: ScrollText, href: "/indexes?tab=log" },
+      ] },
+    ],
+  },
+  { id: 3, label: "Rivals", href: "/rivals" },
+  { id: 4, label: "Portfolio", href: "/portfolio" },
+  { id: 5, label: "Deposit", href: "/deposit" },
+  {
+    id: 6, label: "Docs", href: "/docs/paper",
+    subMenus: [
+      { title: "Read", items: [
+        { label: "Technical paper", description: "Method, formulas, backtest", icon: BookOpen, href: "/docs/paper" },
+        { label: "Glossary", description: "Every term in one line", icon: Library, href: "/docs/glossary" },
+      ] },
+      { title: "Protocol", items: [
+        { label: "Contracts", description: "Addresses and verification", icon: FileCode2, href: "/docs/contracts" },
+        { label: "Risks", description: "Read before depositing", icon: ShieldAlert, href: "/docs/risks" },
+      ] },
+    ],
+  },
 ];
+// the mobile sheet lists the top-level pages
+export const NAV = NAV_ITEMS.map((n) => ({ href: n.href.startsWith("/docs") ? "/docs" : n.href, label: n.label }));
 
 /** Below 768px: a full-height sheet that slides down (250 ms). Closes on item tap, Esc or a tap outside the items;
  *  focus is trapped while it is open and returns to the menu button after. */
@@ -80,14 +108,8 @@ export function Header() {
           <Link href="/" className="flex shrink-0 items-center" aria-label="Virar Index home">
             <Lockup height={32} className="h-7 w-auto md:h-8" />
           </Link>
-          <nav className="num hidden min-w-0 items-center gap-1 text-xs md:flex" aria-label="Main">
-            {NAV.map((n) => (
-              <Link key={n.href} href={n.href} aria-current={active(n.href) ? "page" : undefined}
-                className={`shrink-0 whitespace-nowrap rounded-[3px] px-3 py-1.5 ${active(n.href) ? "bg-subtle font-semibold text-ink" : "text-ink2 hover:text-ink"}`}>
-                {n.label}
-              </Link>
-            ))}
-          </nav>
+          <DropdownNavigation navItems={NAV_ITEMS} className="hidden min-w-0 md:block"
+            activeId={NAV_ITEMS.find((n) => active(n.href.startsWith("/docs") ? "/docs" : n.href))?.id ?? null} />
           <div className="flex shrink-0 items-center gap-2">
             <WalletButton />
             <button ref={button} onClick={() => setOpen((o) => !o)} aria-expanded={open} aria-controls="mobile-menu" aria-label={open ? "Close menu" : "Open menu"}
