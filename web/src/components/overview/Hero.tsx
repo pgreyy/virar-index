@@ -22,7 +22,7 @@ function KpiStrip({ kpi, flagship }: { kpi: Kpi; flagship?: IndexState }) {
     </div>
   );
   return (
-    <div className="space-y-1.5 pt-2">
+    <div className="space-y-1.5 pt-6">
       <div className="grid grid-cols-3 gap-3">
         {tile("OOS CAGR (23-26)", pct(kpi.cagr), `ETH hold: ${pct(kpi.ethCagr)}`, "text-pos")}
         {tile("SHARPE RATIO", kpi.sharpe.toFixed(2), `Max DD: ${signedPct(kpi.maxDd)}`)}
@@ -73,7 +73,7 @@ function Capsule({ slot, simScore, apy, onReset }: { slot?: SlotState; simScore:
           </>
         )}
       </div>
-      <div ref={shell} className="capsule h-[340px] w-56" role="img"
+      <div ref={shell} className="capsule h-[408px] w-[269px]" role="img"
         aria-label={slot ? `${pair}: ${stockPct}% ${stock}, ${rivalPct}% ${rival}, score ${signed(score)}${simScore !== null ? " (simulated)" : ""}` : "Loading slot"}>
         <div className="capsule-wave" style={{ top: `${top * 100}%` }} />
         {/* safe inner box: 20% clear of the curved top and bottom */}
@@ -109,7 +109,7 @@ function Simulator({ flagship, sel, setSel, simScore, setSim }: {
   const stockPct = SCORE_PCT[score];
   const pair = slot ? pairName(slot.stock, slot.rival, stockPct) : "–";
   return (
-    <div className="space-y-5 rounded-[4px] border border-line-strong bg-surface p-5 lg:col-span-4">
+    <div className="flex flex-col justify-between gap-5 rounded-[4px] border border-line-strong bg-surface p-5 lg:col-span-4 lg:min-h-[408px]">
       <div className="flex items-center justify-between gap-3 border-b border-line-subtle pb-3">
         <div>
           <div className="t-label" style={{ color: "var(--accent-primary)" }}>INTERACTIVE TACK SIMULATOR</div>
@@ -166,8 +166,9 @@ export function Hero({ kpi }: { kpi: Kpi }) {
   const [sel, setSel] = useState(0);
   const [sim, setSim] = useState<number | null>(null);
   return (
-    <section className="hero-grid relative border-b border-line-subtle">
-      <div className="mx-auto max-w-page px-4 py-12 sm:px-6 lg:py-16">
+    // fills the first screen below the header (64px) and ticker (32px) from md up; grows if the content is taller
+    <section className="hero-grid relative flex flex-col justify-center border-b border-line-subtle md:min-h-[calc(100svh-96px)]">
+      <div className="mx-auto w-full max-w-page px-4 py-12 sm:px-6 lg:py-16">
         <div className="grid grid-cols-1 items-center gap-10 lg:grid-cols-12">
           <div className="space-y-6 lg:col-span-5">
             <div className="t-eyebrow inline-flex rounded-[2px] border border-line-strong bg-surface px-3 py-1">AUTO-ROTATING REGIME VAULTS · BASE</div>
@@ -185,6 +186,7 @@ export function Hero({ kpi }: { kpi: Kpi }) {
           <Simulator flagship={flagship} sel={sel} setSel={setSel} simScore={sim} setSim={setSim} />
         </div>
       </div>
+      <div className="scroll-cue absolute bottom-6 left-1/2 hidden h-10 w-px -translate-x-1/2 md:block" aria-hidden="true" />
     </section>
   );
 }
