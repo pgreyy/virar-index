@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
-// Batch 5 wires these panels. Until then they show the layout with a disabled input and no output.
+import { BankrSkillCard } from "@/components/deposit/BankrSkillCard";
+// The Composer panel is a preview (disabled input); the Bankr skill card is live.
 export function ComposerPanels() {
   return (
     <div className="space-y-6">
@@ -23,15 +24,7 @@ export function ComposerPanels() {
           <Link href="/docs/roadmap#composer" className="text-accent underline underline-offset-2 hover:no-underline">Read about Composer on the roadmap →</Link>
         </div>
       </div>
-      <div className="num space-y-3 rounded-[4px] border border-line-strong bg-surface p-6 text-xs">
-        <div className="flex items-center justify-between gap-3">
-          <span className="font-bold">BANKR AGENT SKILL · ONCHAIN EXECUTION INTERFACE</span>
-          <span className="whitespace-nowrap text-muted">○ COMING IN THE NEXT RELEASE</span>
-        </div>
-        <div className="rounded-[3px] border border-dashed border-line-subtle bg-canvas p-3.5 text-muted">
-          Bankr users and agents will be able to deposit, query an index and get explanations by chat. Commands will appear here once the skill is live.
-        </div>
-      </div>
+      <BankrSkillCard />
     </div>
   );
 }
