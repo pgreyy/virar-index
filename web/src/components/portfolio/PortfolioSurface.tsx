@@ -10,6 +10,7 @@ import { base } from "wagmi/chains";
 import { WalletButton } from "@/components/chrome/WalletButton";
 import { TxButton, type TxStatus } from "@/components/ui/button";
 import { plainError } from "@/components/deposit/DepositCard";
+import { PendingSwitches, SwitchCard } from "@/components/switch/SwitchCard";
 import { C, EXPLORER, vaultAbi } from "@/lib/contracts";
 import { pct, short, signedPct, usd } from "@/lib/format";
 import type { Portfolio } from "@/lib/server/portfolio";
@@ -169,6 +170,15 @@ export function PortfolioSurface() {
             </div>
           </section>
 
+          {!readOnly && (
+            <section id="switch" className={`${card} scroll-mt-28`}>
+              <div className={head}>SWITCH INDEX</div>
+              <div className="p-4">
+                <SwitchCard layout="wide" defaultFrom={p.positions[0]?.id} />
+              </div>
+            </section>
+          )}
+
           {p.lookThrough.length > 0 && (
             <section className={`${card} space-y-4 p-4`}>
               <div className="num text-xs font-bold">LOOK-THROUGH · WHAT YOUR SHARES HOLD</div>
@@ -199,6 +209,7 @@ export function PortfolioSurface() {
           <section id="pending" className={`${card} scroll-mt-28`}>
             <div className={head}>PENDING REQUESTS AND CLAIMS</div>
             <div className="num space-y-2 p-4 text-xs">
+              <PendingSwitches address={address as `0x${string}`} canWrite={canWrite} />
               {p.pending.length ? p.pending.map((r) => (
                 <div key={`${r.id}-${r.index}`} className="flex flex-wrap items-center justify-between gap-3 border-b border-line-subtle py-2 last:border-0">
                   <span>{r.kind} · {r.name} · {r.unit === "USDC" ? usd(r.amount) : `${r.amount.toFixed(4)} shares`}</span>

@@ -493,6 +493,15 @@ $$h_{k,\text{token}} \mathrel{+}= X \cdot \frac{h_{k,\text{token}}}{\sum_j h_{j,
 
 All yield goes to holders.
 
+### 9.7 Switching between indexes
+
+`VirarSwitcher` moves a position from index $i$ to index $j$ without the user handling USDC. It holds no admin power over funds: the owner can only pause new switches, and every USDC amount it touches goes either into the vault for the user or to the user.
+
+- **Instant.** While both indexes are open for instant trades, `switchInstant` redeems the shares and deposits the proceeds into $j$ for the user in one transaction. It pays the instant exit fee and, in 24/5 mode outside US hours, the off-hours fee on each leg (§9.3); it reverts if the proceeds fall below the user's minimum.
+- **Free.** `switchQueued` places a queued redemption (§9.5) with no fee. Once it settles, anyone (the keeper in practice) calls `process`, which queues a deposit into $j$ with the user as receiver, also free. If $j$ is paused, closed or full at that moment, the USDC is sent to the user instead; a deposit that later breaches a cap is refunded to the user by the vault.
+
+A queued redemption records only its shares, not its payout, and `settle` is open to anyone, so one call can settle several switches. Each switch therefore names its own receiver: a minimal clone at an address derived from the switch id. The vault credits the payout to that address, only that clone can claim it, and `process` forwards exactly that amount. A switch's payout never depends on who settled it or what else settled in the same call.
+
 ---
 
 ## 10. Trading-window modes

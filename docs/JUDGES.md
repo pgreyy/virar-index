@@ -46,7 +46,7 @@ The app at [virar.greyy.cc](https://virar.greyy.cc) shows live state from the ch
 - a Flip Radar across all indexes;
 - a rebalance log built from onchain events.
 
-**Deposits** use the user's own wallet: an injected wallet or Coinbase Wallet, with no WalletConnect project id needed. The app approves USDC, deposits instantly in session, and queues for free when feeds are paused. Redemptions above the instant liquidity queue automatically and are claimed later. Revert reasons are shown in plain words.
+**Deposits** use the user's own wallet: an injected wallet or Coinbase Wallet, with no WalletConnect project id needed. The app approves USDC, deposits instantly in session, and queues for free when feeds are paused. Redemptions above the instant liquidity queue automatically and are claimed later. **Switch index** moves a position from one index to another without touching USDC: free through the queue (the keeper finishes it at the next price round) or instant in one transaction, with the approval and the switch sent as one batched call where the wallet supports it ([VirarSwitcher.sol](../contracts/src/VirarSwitcher.sol), tests in [VirarSwitcher.t.sol](../contracts/test/VirarSwitcher.t.sol) and a Base fork test in [VirarSwitcherFork.t.sol](../contracts/test/fork/VirarSwitcherFork.t.sol)). Revert reasons are shown in plain words.
 
 **Docs** render the technical paper and glossary with KaTeX. The **Contracts** page lists every address with its verification status.
 

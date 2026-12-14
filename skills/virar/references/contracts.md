@@ -12,6 +12,7 @@ All on Base mainnet (chain id 8453). Every contract is verified on Sourcify (exa
 | VirarStrategyRegistry | `0x278d1E6f4bbDd47F60EB05f3ed5C5F20b9Be439B` | Assets, Chainlink feeds, slots and caps |
 | VirarFeeModule | `0x01d5f6DE4f3bc81ea3307316b85e153d82890a34` | Management fee accrual |
 | VirarYieldAdapter | `0x2B763d630A141c83CE9E00dd4C3567e89f03F67c` | Lends idle USDC on Aave V3 Base |
+| VirarSwitcher | `0xbC1B22fc67ae4072fB52FfF300140ddEA8C06D5A` | Moves a position between indexes: free through the queue (finished by the keeper) or instant; approve the from-index shares to it first |
 | USDC (Base) | `0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913` | Deposit asset; approve the vault before a deposit |
 
 ## Indexes (the `index` parameter of /api/tx)
@@ -31,6 +32,7 @@ All on Base mainnet (chain id 8453). Every contract is verified on Sourcify (exa
 - Instant exit fee: 0.10% on instant redemptions (at most 1%); it stays in the vault for the remaining holders.
 - Off-hours fee: 0.50% on instant actions outside US hours, only when the vault runs in 24/5 mode (at most 1%); it stays in the vault.
 - Queued deposits and redemptions: no fee.
+- Switching: free through the queue; an instant switch pays the instant exit fee, plus the off-hours fee on each leg when it applies.
 - No token. Aave V3 interest on idle USDC goes 100% to holders.
 
 ## Trading window

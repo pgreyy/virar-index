@@ -2,7 +2,8 @@
 // VirarRebalancer.preview, builds aggregator routes (KyberSwap, Velora as fallback) with the rebalancer as sender
 // and recipient, simulates execute(), then sends it with the Builder Code suffix. If the buys need more idle USDC than
 // the vault holds, the shortfall is first unparked from Aave. Every run starts by unparking enough USDC to cover all
-// queued redemptions plus the liquid buffer. After each run, the yield step (keeper/yield.ts) parks
+// queued redemptions plus the liquid buffer. Then every VirarSwitcher switch that has reached its queue head is
+// processed (keeper/switches.ts). After each run, the yield step (keeper/yield.ts) parks
 // idle USDC above the liquid buffer and harvests interest once a day.
 //   npx tsx keeper/rebalance.ts [--dry-run]
 import { encodeFunctionData, formatUnits, type Address, type Hex } from "viem";
@@ -11,6 +12,7 @@ import { TOKENS } from "../src/addresses.js";
 import { oracleAbi, rebalancerAbi, registryAbi, vaultAbi } from "../src/virarAbi.js";
 import { C, deployment, flag, keeperWallet, pub, send } from "./common.js";
 import { ensureIdleUsdc, pendingRedemptions, reserveForRedemptions, yieldStep } from "./yield.js";
+import { processSwitches } from "./switches.js";
 
 const USDC = TOKENS.USDC as Address;
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
@@ -67,6 +69,7 @@ async function route(tokenIn: Address, decIn: number, tokenOut: Address, decOut:
 
 async function main() {
   await reserveForRedemptions(flag("--dry-run"));
+  await processSwitches(flag("--dry-run"));
   const window = await pub.readContract({ address: C.VirarRebalancer, abi: rebalancerAbi, functionName: "tradingWindow" });
   if (window === 0 && !isUsMarketOpen() && !flag("--dry-run")) { console.log("trading window is US session and the US market is closed; nothing to do"); return; }
   await rebalance();

@@ -12,6 +12,7 @@ import { useProtocolState } from "@/components/providers";
 import { C, EXPLORER, USDC, erc20Abi, vaultAbi } from "@/lib/contracts";
 import { usd } from "@/lib/format";
 import { builderSuffix } from "@/lib/wagmi";
+import { SwitchCard } from "@/components/switch/SwitchCard";
 
 type Toast = { kind: "ok" | "err"; text: string; tx?: string } | null;
 
@@ -26,6 +27,11 @@ const REASONS: Record<string, string> = {
   EnforcedPause: "The vault is paused",
   ERC20InsufficientAllowance: "USDC allowance too low",
   ERC20InsufficientBalance: "Balance too low",
+  SameIndex: "Pick two different indexes",
+  NotInstant: "Instant switching is closed for one of the indexes",
+  Slippage: "NAV moved since the quote; try again",
+  NotSettled: "The redemption has not settled yet",
+  NotPending: "This switch is already finished",
 };
 
 export function plainError(e: unknown): string {
@@ -256,6 +262,16 @@ export function DepositCard() {
           )}
         </div>
       </div>
+
+      {mode === "REDEEM" && (
+        <div className="space-y-4 rounded-[4px] border border-line-strong bg-surface p-6">
+          <div className="border-b border-line-subtle pb-3">
+            <div className="t-eyebrow text-[10px]">MOVE INSTEAD OF EXIT</div>
+            <h2 className="font-display text-xl font-bold">Switch index</h2>
+          </div>
+          <SwitchCard layout="stack" defaultFrom={id} key={id} />
+        </div>
+      )}
 
       <p className="num text-xs text-ink2">
         Pending requests and settled redemptions to claim{claimable > 0n ? ` (${usd(Number(formatUnits(claimable, 6)))} ready)` : ""} are on your{" "}

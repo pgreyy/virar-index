@@ -49,6 +49,25 @@ bankr wallet submit --to 0x7573D193B34189F002fa85D41e0Fdf6e191e7764 --data <step
    - `OUTSIDE_WINDOW` or `INSUFFICIENT_INSTANT_LIQUIDITY`: say so, then offer
      `GET https://virar.greyy.cc/api/tx?action=requestRedeem&index=3&amount=max&address=0xUSER` (free, queued), confirm, submit, and remind the user to claim after it settles.
 
+## "Switch $200 from Defensive to Flagship"
+
+1. `GET https://virar.greyy.cc/api/tx?action=switch&index=3&to=0&amount=200&address=0xUSER` (free; add `&mode=instant` only if the user asks).
+2. Show:
+
+> `<summary>` (free: no fee, two price rounds; instant: fee in bps and $)
+> `<notice>`
+> Steps: 1. Approve `<shares>` Defensive (Steady) shares for the Virar switcher · 2. Queue a free switch of `<shares>` Defensive (Steady) shares into Virar Flagship (Steady)
+> Confirm?
+
+3. On "yes": submit the steps in order:
+
+```bash
+bankr wallet submit --to <steps[0].to> --data <steps[0].data> --chain base
+bankr wallet submit --to 0xbC1B22fc67ae4072fB52FfF300140ddEA8C06D5A --data <steps[1].data> --chain base
+```
+
+4. Report the hashes. For a free switch: the keeper finishes it after the next price round; the new shares appear at the round after.
+
 ## "Claim my USDC"
 
 `GET https://virar.greyy.cc/api/tx?action=claim&address=0xUSER` → one step; confirm and submit. `NOTHING_TO_CLAIM` means nothing has settled yet.

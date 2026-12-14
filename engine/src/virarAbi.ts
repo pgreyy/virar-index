@@ -60,3 +60,14 @@ export const registryAbi = parseAbi([
   "struct Asset { address feed; uint32 heartbeat; uint8 decimals; bool isEquity; bool listed; }",
   "function asset(address token) view returns (Asset)",
 ]);
+
+export const switcherAbi = parseAbi([
+  "struct Switch { address user; uint64 fromId; uint64 toId; uint64 queueIndex; uint8 status; uint128 shares; uint128 usdc; }",
+  "function switchCount() view returns (uint256)",
+  "function getSwitch(uint256 switchId) view returns (Switch)",
+  "function ready(uint256 switchId) view returns (bool)",
+  "function process(uint256 switchId) returns (uint256 amount)",
+  "error NotPending(uint256 switchId)",
+  "error NotSettled(uint256 switchId)",
+  "error NotInSession(uint256 id)",
+]);

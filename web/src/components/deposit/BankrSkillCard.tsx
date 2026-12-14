@@ -8,6 +8,7 @@ const SKILL_URL = "https://github.com/pgreyy/virar-index/tree/main/skills/virar"
 const INSTALL = `install the virar skill from ${SKILL_URL}`;
 const COMMANDS = [
   { label: "Deposit", text: "Put $50 in the Flagship" },
+  { label: "Switch", text: "Switch $200 from Defensive to Flagship" },
   { label: "What flipped", text: "What flipped today?" },
   { label: "Your position", text: "My Virar portfolio" },
   { label: "Index status", text: "What's Virar doing?" },

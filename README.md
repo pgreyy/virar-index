@@ -23,7 +23,7 @@ A walkthrough of the live app on Base mainnet, about 2 minutes: [https://youtu.b
 
 - **What it is:** six indexes in one shared ERC-4626-style vault on Base. Each index is a basket of slots, and each slot pairs a Coinbase tokenized stock (NVDA, META, GOOGL, AMZN, TSLA, MSTR, MSFT, AAPL) with a rival: ETH, cbBTC or USDC.
 - **Track:** Programmable Stock Markets, Base.
-- **Live on Base mainnet:** 6 contracts and 6 share tokens, all verified on Sourcify (exact match). There has been a real deposit and a real netted rebalance, and the app is live at [virar.greyy.cc](https://virar.greyy.cc). Transaction hashes are [below](#live-on-base-mainnet).
+- **Live on Base mainnet:** 7 contracts and 6 share tokens, all verified on Sourcify (exact match). There has been a real deposit and a real netted rebalance, and the app is live at [virar.greyy.cc](https://virar.greyy.cc). Transaction hashes are [below](#live-on-base-mainnet).
 - **The core mechanism:** *dynamic partners*. Each stock picks its strongest rival every day by dual momentum: ETH and BTC are scored against USD, and USDC is fixed at 0. Then the stock's own trend against that rival sets how much of the slot holds the stock.
 - **Headline result (backtested, not a promise):** out of sample, 2023-01 to 2026-11, with measured US-hours trading costs, the Flagship Steady index returned **26.8% a year with a Sharpe ratio of 1.37 and a maximum drawdown of −16.9%**. An equal-weight hold of the 8 stocks had a Sharpe of 1.23 and a −36.0% drawdown.
 
@@ -33,7 +33,7 @@ A walkthrough of the live app on Base mainnet, about 2 minutes: [https://youtu.b
 |---|---|
 | **Innovation** | Dynamic partner choice by dual momentum: [`choosePartners` in engine/backtest/sim.ts](engine/backtest/sim.ts), [paper §5](docs/TECHNICAL_PAPER.md#5-partner-selection-dual-momentum). Majority-first pair names ([live Rivals page](https://virar.greyy.cc/rivals)). |
 | **Technical depth** | 14 invariants enforced onchain ([paper §11](docs/TECHNICAL_PAPER.md#11-onchain-invariants)). Equal-risk-contribution sizing with a volatility target ([sim.ts](engine/backtest/sim.ts), [paper §6](docs/TECHNICAL_PAPER.md#6-portfolio-construction)). Netting of all six indexes in one batch ([VirarRebalancer.sol](contracts/src/VirarRebalancer.sol)). Foundry tests in [contracts/test](contracts/test). |
-| **Usability** | Live app with instant and queued deposits and redemptions, claim, a live ticker, slot matrix and Flip Radar ([virar.greyy.cc](https://virar.greyy.cc)). Docs rendered with KaTeX ([/docs](https://virar.greyy.cc/docs/paper)). |
+| **Usability** | Live app with instant and queued deposits and redemptions, claim, switching between indexes (free or instant, [VirarSwitcher.sol](contracts/src/VirarSwitcher.sol)), a live ticker, slot matrix and Flip Radar ([virar.greyy.cc](https://virar.greyy.cc)). Docs rendered with KaTeX ([/docs](https://virar.greyy.cc/docs/paper)). |
 | **Business / traction** | 0.50% a year management fee, no token, Aave USDC yield to holders ([Business model](#business-model--the-fare)). Live mainnet deposit and rebalance ([transactions](#live-on-base-mainnet)). TVL is a smoke-test amount today (about \$20). |
 | **Use of Base tokenized stocks** | 8 Coinbase tokenized stocks priced by Chainlink 24/5 feeds ([deployments/config.base.json](deployments/config.base.json)). Routed through KyberSwap and Velora on Base, idle USDC lent on Aave V3 Base, and an ERC-8021 Builder Code on every transaction ([engine/src/builderCode.ts](engine/src/builderCode.ts)). |
 
@@ -51,6 +51,7 @@ Chain id 8453, deployed from block 64302774. Every contract is verified on Sourc
 | VirarVault | [0x7573D193B34189F002fa85D41e0Fdf6e191e7764](https://base.blockscout.com/address/0x7573D193B34189F002fa85D41e0Fdf6e191e7764) | Sourcify exact match |
 | VirarRebalancer | [0x00cf7B2965D6f47eC1c3F22A4510fa1cc0707cA0](https://base.blockscout.com/address/0x00cf7B2965D6f47eC1c3F22A4510fa1cc0707cA0) | Sourcify exact match |
 | VirarYieldAdapter | [0x2B763d630A141c83CE9E00dd4C3567e89f03F67c](https://base.blockscout.com/address/0x2B763d630A141c83CE9E00dd4C3567e89f03F67c) | Sourcify exact match |
+| VirarSwitcher | [0xbC1B22fc67ae4072fB52FfF300140ddEA8C06D5A](https://base.blockscout.com/address/0xbC1B22fc67ae4072fB52FfF300140ddEA8C06D5A) | Sourcify exact match |
 
 | Index (share token) | Setting | Address | Verification |
 |---|---|---|---|
@@ -67,6 +68,7 @@ Chain id 8453, deployed from block 64302774. Every contract is verified on Sourc
 | First live rebalance: netted batch, buys AAPL for 4.05 USDC at 1.2 bps against Chainlink | [0x6f4e9f4b…fd6000](https://base.blockscout.com/tx/0x6f4e9f4bc1f09a40433d33349bbdd4ea2d94f2ec590172df6f542b96fcfd6000) |
 | Smoke test: sweep the deployer's leftover USDC to the admin wallet | [0xb4b75d98…e283cd](https://base.blockscout.com/tx/0xb4b75d9862ac747d378a9d4389d1bab4957294be7a4cfcc6cdbc0edc39e283cd) |
 | Smoke test: sweep the deployer's leftover ETH to the admin wallet (calldata is the Builder Code suffix) | [0x98bfd5b1…b48052](https://base.blockscout.com/tx/0x98bfd5b1976797b7d4bcb19d3048f3a3921a82114fb13c3edcda31d7f0b48052) |
+| Deploy VirarSwitcher (switching between indexes), block 70249016 | [0x7f1c0716…57de12](https://base.blockscout.com/tx/0x7f1c0716d7e1275f7a06683bb380a0593b0f2ec3bc67580366d7a5097a57de12) |
 
 Every deploy, keeper and sweep transaction carries the ERC-8021 Builder Code suffix ([engine/src/builderCode.ts](engine/src/builderCode.ts)), and so does every write from the web app ([web/src/lib/wagmi.ts](web/src/lib/wagmi.ts)).
 
@@ -189,7 +191,7 @@ The skill uses three public endpoints, which any agent or wallet can call direct
 | Endpoint | Returns |
 |---|---|
 | `GET https://virar.greyy.cc/api/state` | Live state of every index, slot, rival score and the trading window |
-| `GET https://virar.greyy.cc/api/tx?action=deposit\|redeem\|requestRedeem\|claim&index=<id>&amount=<usdc>&address=<0x>` | Prepared calls `{chainId, steps:[{to, data, value, description}]}` with the approval when needed, the ERC-8021 Builder Code already appended, and a plain-English summary (amount, fee, instant or queued, cap left). Nothing is signed or sent |
+| `GET https://virar.greyy.cc/api/tx?action=deposit\|redeem\|requestRedeem\|claim\|switch&index=<id>&amount=<usdc>&address=<0x>` (switch also takes `to=<id>`; free unless `mode=instant`) | Prepared calls `{chainId, steps:[{to, data, value, description}]}` with the approval when needed, the ERC-8021 Builder Code already appended, and a plain-English summary (amount, fee, instant or queued, cap left). Nothing is signed or sent |
 | `GET https://virar.greyy.cc/api/portfolio?address=<0x>` | Positions, P/L, look-through holdings, pending requests, claimable USDC and activity |
 
 ## Business model · the fare

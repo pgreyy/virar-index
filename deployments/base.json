@@ -12,7 +12,8 @@
     "VirarFeeModule": "0x01d5f6DE4f3bc81ea3307316b85e153d82890a34",
     "VirarVault": "0x7573D193B34189F002fa85D41e0Fdf6e191e7764",
     "VirarRebalancer": "0x00cf7B2965D6f47eC1c3F22A4510fa1cc0707cA0",
-    "VirarYieldAdapter": "0x2B763d630A141c83CE9E00dd4C3567e89f03F67c"
+    "VirarYieldAdapter": "0x2B763d630A141c83CE9E00dd4C3567e89f03F67c",
+    "VirarSwitcher": "0xbC1B22fc67ae4072fB52FfF300140ddEA8C06D5A"
   },
   "strategies": [
     {
@@ -359,8 +360,25 @@
       "hash": "0x6d0a0fc013c6ca872b3004cd975fb0f937bfa55e758b928fce9a76f293eb6fa7",
       "gasUsed": "48310",
       "costWei": "296669973031"
+    },
+    {
+      "step": "deploy VirarSwitcher",
+      "hash": "0x7f1c0716d7e1275f7a06683bb380a0593b0f2ec3bc67580366d7a5097a57de12",
+      "gasUsed": "1870134",
+      "costWei": "11245625683681"
+    },
+    {
+      "step": "VirarSwitcher.transferOwnership",
+      "hash": "0x5f0f9e86aa905f271a54a2049af1cef71bb4a77014b8256f161f375d335d2c90",
+      "gasUsed": "48307",
+      "costWei": "290364776386"
     }
   ],
-  "totalCostWei": "118751389221583",
-  "deployerEthSpentWei": "118751389221583"
+  "totalCostWei": "130287379681650",
+  "deployerEthSpentWei": "118751389221583",
+  "switcher": {
+    "receiverImpl": "0xe35c993B769813f90B73d8D0A04258041ffb8269",
+    "deployedAt": "2026-12-14T09:23:00.224Z",
+    "startBlock": "70249016"
+  }
 }

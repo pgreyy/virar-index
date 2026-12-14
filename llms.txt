@@ -17,6 +17,7 @@ Demo video (about 2 minutes, walkthrough of the live app on Base mainnet): https
 - 14 invariants are enforced onchain; violating actions revert. Evidence: docs/TECHNICAL_PAPER.md section 11, contracts/src, contracts/test.
 - Backtested, not a promise: out of sample (2023-01 to 2026-11, 50k USD fund, measured US-hours trading costs) Flagship Steady with dynamic partners returned 26.8 percent a year, Sharpe 1.37, max drawdown -16.9 percent; equal-weight hold of the 8 stocks: 48.7 percent, Sharpe 1.23, max drawdown -36.0 percent; hold ETH: 8.7 percent, Sharpe 0.44, max drawdown -67.6 percent. Evidence: engine/backtest/results.json, docs/TECHNICAL_PAPER.md section 12.3.
 - Every deploy, keeper, sweep and web-app transaction carries the ERC-8021 Builder Code suffix. Evidence: engine/src/builderCode.ts, web/src/lib/wagmi.ts, tx 0x98bfd5b1976797b7d4bcb19d3048f3a3921a82114fb13c3edcda31d7f0b48052 (calldata is the suffix).
+- Switching between indexes without touching USDC: free through the vault queue (the keeper finishes it at the next price round) or instant in one transaction (exit fee, plus off-hours fees when they apply). Each queued switch has its own receiver address, so every user gets exactly their own payout even when a third party settles several switches at once. Evidence: contracts/src/VirarSwitcher.sol, contracts/test/VirarSwitcher.t.sol, contracts/test/fork/VirarSwitcherFork.t.sol, docs/TECHNICAL_PAPER.md section 9.7.
 - Business model: 0.50 percent a year management fee, no token, Aave V3 USDC yield to holders, exit and off-hours fees stay in the vault.
 
 ## Contracts on Base mainnet (all verified on Sourcify, exact match)
@@ -27,6 +28,7 @@ Demo video (about 2 minutes, walkthrough of the live app on Base mainnet): https
 - VirarVault: https://base.blockscout.com/address/0x7573D193B34189F002fa85D41e0Fdf6e191e7764
 - VirarRebalancer: https://base.blockscout.com/address/0x00cf7B2965D6f47eC1c3F22A4510fa1cc0707cA0
 - VirarYieldAdapter: https://base.blockscout.com/address/0x2B763d630A141c83CE9E00dd4C3567e89f03F67c
+- VirarSwitcher: https://base.blockscout.com/address/0xbC1B22fc67ae4072fB52FfF300140ddEA8C06D5A
 - Share, Virar Flagship (Steady, dynamic partners): https://base.blockscout.com/address/0x10298e7D86e89E9D1ad4Fd889cbbA9814c33B479
 - Share, AI vs ETH (Steady): https://base.blockscout.com/address/0x18646a41130f100673120e5242AD9e92932Ed043
 - Share, Saylor Trade (Steady): https://base.blockscout.com/address/0x63d01632C2c8FE772ad62708DBD52F97095e5733
@@ -46,7 +48,7 @@ Demo video (about 2 minutes, walkthrough of the live app on Base mainnet): https
 - https://virar.greyy.cc/api/state : protocol state (indexes, NAV per share, TVL, caps, slots with votes, rival scores, Aave APY)
 - https://virar.greyy.cc/api/rebalances : rebalance log from Rebalancer events
 - https://virar.greyy.cc/api/snapshots : daily NAV and TVL snapshots since launch
-- https://virar.greyy.cc/api/tx?action=deposit|redeem|requestRedeem|claim&index=<id>&amount=<usdc>&address=<0x> : prepared transactions (approve when needed, Builder Code appended, plain-English summary); nothing is signed or sent
+- https://virar.greyy.cc/api/tx?action=deposit|redeem|requestRedeem|claim|switch&index=<id>&amount=<usdc>&address=<0x>[&to=<id>&mode=instant] : prepared transactions (approve when needed, Builder Code appended, plain-English summary); nothing is signed or sent
 - https://virar.greyy.cc/api/portfolio?address=<0x> : positions, P/L, look-through, pending requests, claimable USDC, activity
 - skills/virar : Bankr skill (SKILL.md, references/contracts.md, references/examples.md)
 

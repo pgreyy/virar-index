@@ -2,7 +2,7 @@
 // The API key is read by forge from ETHERSCAN_API_KEY in the environment; it is never put on the command line.
 // Creation transactions carry the Builder Code suffix after the constructor arguments, so if Basescan rejects the
 // plain arguments the script retries with the suffix appended.
-//   npx tsx deploy/verify.ts ../deployments/base.json
+//   npx tsx deploy/verify.ts ../deployments/base.json [--only VirarSwitcher,VirarSwitchReceiver]
 import "../src/env.js";
 import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
@@ -28,13 +28,17 @@ const jobs: { name: string; addr: string; args: { type: string; value: unknown }
   { name: "VirarVault", addr: C.VirarVault, args: [a(d.deployer), a(C.VirarStrategyRegistry), a(C.VirarSignalOracle), a(C.VirarFeeModule)] },
   { name: "VirarRebalancer", addr: C.VirarRebalancer, args: [a(d.deployer), a(C.VirarStrategyRegistry), a(C.VirarSignalOracle), a(C.VirarVault)] },
   { name: "VirarYieldAdapter", addr: C.VirarYieldAdapter, args: [a(d.deployer), a(C.VirarVault), a(cfg.aave.pool), a(d.keeper)] },
+  ...(C.VirarSwitcher ? [
+    { name: "VirarSwitcher", addr: C.VirarSwitcher, args: [a(d.deployer), a(C.VirarVault)] },
+    { name: "VirarSwitchReceiver", addr: d.switcher.receiverImpl, args: [a(C.VirarVault)] },
+  ] : []),
   ...d.strategies.map((s: any) => ({ name: "VirarShare", addr: s.share,
     args: [{ type: "string", value: s.name }, { type: "string", value: cfg.strategies[s.id].symbol }, { type: "uint256", value: BigInt(s.id) }] })),
 ];
 
 function verify(name: string, addr: string, argsHex: Hex) {
   const v = ["--verifier", verifier];
-  return execFileSync("forge", ["verify-contract", "--chain", "base", ...v, "--watch", "--constructor-args", argsHex, addr, `src/${name}.sol:${name}`],
+  return execFileSync("forge", ["verify-contract", "--chain", "base", ...v, "--watch", "--constructor-args", argsHex, addr, `src/${name === "VirarSwitchReceiver" ? "VirarSwitcher" : name}.sol:${name}`],
     { cwd: CONTRACTS, env: process.env, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] });
 }
 
@@ -47,12 +51,15 @@ async function sourcifyMatch(addr: string): Promise<string | null> {
   return null;
 }
 
+const only = process.argv.includes("--only") ? process.argv[process.argv.indexOf("--only") + 1].split(",") : null;
 let failed = 0;
 let lastError = "";
 for (const j of jobs) {
+  if (only && !only.includes(j.name)) continue;
   const args = encodeAbiParameters(j.args.map((x) => ({ type: x.type })), j.args.map((x) => x.value)) as Hex;
-  // shares are created by the vault (no suffix); top-level creations carry the suffix
-  const attempts: Hex[] = j.name === "VirarShare" ? [args] : [args, (args + d.builderCodeSuffix.slice(2)) as Hex];
+  // shares are created by the vault and the receiver implementation by the switcher (no suffix); top-level creations
+  // carry the suffix
+  const attempts: Hex[] = j.name === "VirarShare" || j.name === "VirarSwitchReceiver" ? [args] : [args, (args + d.builderCodeSuffix.slice(2)) as Hex];
   let ok = false;
   for (const at of attempts) {
     try {

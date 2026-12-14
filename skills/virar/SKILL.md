@@ -1,6 +1,6 @@
 ---
 name: virar
-description: Read and use Virar Index, six onchain indexes on Base that pair Coinbase tokenized stocks (NVDA, META, GOOGL, AMZN, TSLA, MSTR, MSFT, AAPL) with ETH, cbBTC or USDC. Use when the user asks what Virar is holding or what flipped today, wants a slot explained (for example "explain the NVDA slot"), wants to deposit into or redeem from a Virar index ("put $50 in the Flagship", "redeem my Defensive"), wants to claim settled USDC, or asks for their Virar portfolio.
+description: Read and use Virar Index, six onchain indexes on Base that pair Coinbase tokenized stocks (NVDA, META, GOOGL, AMZN, TSLA, MSTR, MSFT, AAPL) with ETH, cbBTC or USDC. Use when the user asks what Virar is holding or what flipped today, wants a slot explained (for example "explain the NVDA slot"), wants to deposit into or redeem from a Virar index ("put $50 in the Flagship", "redeem my Defensive"), wants to move money between indexes ("switch $X from Defensive to Flagship"), wants to claim settled USDC, or asks for their Virar portfolio.
 ---
 
 # Virar Index
@@ -30,13 +30,14 @@ Virar runs six indexes in one shared vault on Base (chain id 8453). Each index i
 
 | Parameter | Values |
 |---|---|
-| `action` | `deposit` (instant when the window is open, otherwise a free queued request), `redeem` (instant only), `requestRedeem` (queued, free), `claim` |
-| `index` | `0` Flagship (Steady, dynamic rivals) · `1` AI vs ETH (Steady) · `2` Saylor Trade (Steady) · `3` Defensive (Steady) · `4` AI vs ETH (High Octane) · `5` Saylor Trade (High Octane). Not needed for `claim` |
-| `amount` | USDC with up to 6 decimals. For `redeem` and `requestRedeem` it is converted to shares at the current NAV; `max` redeems the whole position |
+| `action` | `deposit` (instant when the window is open, otherwise a free queued request), `redeem` (instant only), `requestRedeem` (queued, free), `claim`, `switch` (move a position from `index` to `to`) |
+| `index` | The index to deposit into, redeem from, or switch out of: `0` Flagship (Steady, dynamic rivals) · `1` AI vs ETH (Steady) · `2` Saylor Trade (Steady) · `3` Defensive (Steady) · `4` AI vs ETH (High Octane) · `5` Saylor Trade (High Octane). Not needed for `claim` |
+| `to` | Only for `switch`: the index to move into (same ids as `index`) |
+| `amount` | USDC with up to 6 decimals. For `redeem`, `requestRedeem` and `switch` it is converted to shares at the current NAV; `max` takes the whole position |
 | `address` | The user's Bankr wallet address (the one that will sign) |
-| `mode` | Optional for `deposit`: `instant` or `queued` (default: instant when possible) |
+| `mode` | Optional for `deposit`: `instant` or `queued` (default: instant when possible). For `switch`: `queued` (default, free) or `instant` (only when the user asks for it) |
 
-Errors come back as `{error, code}` with HTTP 400. Codes: `BAD_INPUT`, `CAP_REACHED`, `OUTSIDE_WINDOW`, `INSUFFICIENT_INSTANT_LIQUIDITY`, `INSUFFICIENT_BALANCE`, `NOTHING_TO_CLAIM`. Repeat the `error` text to the user in plain words; it already says what to do instead (for example use `requestRedeem`).
+Errors come back as `{error, code}` with HTTP 400. Codes: `BAD_INPUT`, `CAP_REACHED`, `OUTSIDE_WINDOW`, `INSUFFICIENT_INSTANT_LIQUIDITY`, `INSUFFICIENT_BALANCE`, `NOTHING_TO_CLAIM`, `PAUSED` (new switches paused). Repeat the `error` text to the user in plain words; it already says what to do instead (for example use `requestRedeem`).
 
 ## Capabilities
 
@@ -58,6 +59,13 @@ From `/api/state`, take the slot in the Flagship (or the index the user names): 
 2. Try `GET /api/tx?action=redeem&index=3&amount=max&address=<addr>`.
 3. If the answer is `OUTSIDE_WINDOW` or `INSUFFICIENT_INSTANT_LIQUIDITY`, explain why and offer the queued route: `action=requestRedeem` (free; settles at the next price round, then the user claims).
 4. Confirm, submit, report. For queued redemptions, remind the user to claim later (`action=claim`).
+
+### "Switch $X from Defensive to Flagship"
+1. `GET /api/tx?action=switch&index=3&to=0&amount=<X>&address=<addr>` (use `amount=max` for "all of it"). Free by default; add `mode=instant` only if the user asks for an instant switch.
+2. Show `summary`, `notice` and `warnings`, list the steps (usually "Approve … shares for the Virar switcher" then the switch), and ask: "Confirm?"
+3. On yes, submit each step in order.
+4. Free switch: say the shares leave at the next price round, the keeper then queues the deposit into the new index for the user, and it settles at the round after; if the new index is full or paused by then, the USDC comes back to the wallet. Instant: say it is done in one transaction and give the fee from `details`.
+5. If an instant switch returns `OUTSIDE_WINDOW`, `INSUFFICIENT_INSTANT_LIQUIDITY` or `CAP_REACHED`, explain and offer the free switch.
 
 ### "My Virar portfolio"
 Fetch `/api/portfolio?address=<addr>` and report total value, total deposited, P/L in $ and % (average cost), each position (shares, NAV per share, value, P/L), pending requests (and whether they are ready to settle), claimable USDC, and the look-through split by asset. Offer `action=claim` if `summary.claimable > 0`.

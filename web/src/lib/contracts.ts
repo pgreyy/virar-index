@@ -4,7 +4,7 @@ import deployment from "../../../deployments/base.json";
 import { STOCK_TOKENS } from "../../../engine/src/addresses.js";
 
 export const C = deployment.contracts as Record<
-  "VirarStrategyRegistry" | "VirarSignalOracle" | "VirarFeeModule" | "VirarVault" | "VirarRebalancer" | "VirarYieldAdapter",
+  "VirarStrategyRegistry" | "VirarSignalOracle" | "VirarFeeModule" | "VirarVault" | "VirarRebalancer" | "VirarYieldAdapter" | "VirarSwitcher",
   Address
 >;
 export const START_BLOCK = BigInt(deployment.startBlock);
@@ -64,6 +64,35 @@ export const vaultEventsAbi = parseAbi([
   "event Claimed(address indexed receiver, uint256 assets)",
   "event Harvested(address indexed token, uint256 amount)",
 ]);
+
+/** VirarSwitcher: moves a position between indexes (instant, or free through the vault queue). */
+export const switcherAbi = parseAbi([
+  "struct Switch { address user; uint64 fromId; uint64 toId; uint64 queueIndex; uint8 status; uint128 shares; uint128 usdc; }",
+  "function switchInstant(uint256 fromId, uint256 toId, uint256 shares, uint256 minUsdcOut) returns (uint256 usdcOut, uint256 newShares)",
+  "function switchQueued(uint256 fromId, uint256 toId, uint256 shares) returns (uint256 switchId)",
+  "function process(uint256 switchId) returns (uint256 amount)",
+  "function switchesOf(address user) view returns (uint256[])",
+  "function getSwitch(uint256 switchId) view returns (Switch)",
+  "function ready(uint256 switchId) view returns (bool)",
+  "function paused() view returns (bool)",
+  "error SameIndex()",
+  "error NotInstant(uint256 id)",
+  "error Slippage(uint256 out, uint256 min)",
+  "error NotPending(uint256 switchId)",
+  "error NotSettled(uint256 switchId)",
+  "error EnforcedPause()",
+  "error NotOpen(uint256 id)",
+  "error ZeroAmount()",
+  "error NotInSession(uint256 id)",
+  "error OutsideInstantWindow()",
+  "error InsufficientLiquidity(uint256 need, uint256 available)",
+  "error CapExceeded(uint256 navAfter, uint256 cap)",
+  "error ERC20InsufficientAllowance(address spender, uint256 allowance, uint256 needed)",
+  "error ERC20InsufficientBalance(address sender, uint256 balance, uint256 needed)",
+]);
+
+/** Slippage allowed on an instant switch between the quote and inclusion (NAV can move a little in between). */
+export const SWITCH_SLIPPAGE_BPS = 50n;
 
 export const oracleAbi = parseAbi([
   "function feedsLive(uint256 id) view returns (bool)",

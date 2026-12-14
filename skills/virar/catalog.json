@@ -11,7 +11,7 @@
   },
   "setup": [
     "Live state: GET https://virar.greyy.cc/api/state",
-    "Prepared transactions: GET https://virar.greyy.cc/api/tx?action=deposit|redeem|requestRedeem|claim&index=<id>&amount=<usdc>&address=<0x>",
+    "Prepared transactions: GET https://virar.greyy.cc/api/tx?action=deposit|redeem|requestRedeem|claim|switch&index=<id>&amount=<usdc>&address=<0x>",
     "Portfolio: GET https://virar.greyy.cc/api/portfolio?address=<0x>",
     "Submit each prepared step in order through Bankr (POST /wallet/submit or bankr wallet submit), after the user confirms",
     "Bankr's \"Enable arbitrary contract calls\" security setting must be on for raw calldata"

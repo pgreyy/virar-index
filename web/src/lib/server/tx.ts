@@ -4,16 +4,17 @@
 import { concatHex, encodeFunctionData, formatUnits, getAddress, isAddress, parseUnits, type Address, type Hex } from "viem";
 import deployment from "../../../../deployments/base.json";
 import { builderSuffix } from "../builder";
-import { C, INDEX_NAMES, USDC, erc20Abi, vaultAbi } from "../contracts";
+import { C, INDEX_NAMES, SWITCH_SLIPPAGE_BPS, USDC, erc20Abi, switcherAbi, vaultAbi } from "../contracts";
 import { client } from "./rpc";
 
-export type TxAction = "deposit" | "redeem" | "requestRedeem" | "claim";
+export type TxAction = "deposit" | "redeem" | "requestRedeem" | "claim" | "switch";
 export type TxStep = { to: Address; data: Hex; value: "0"; description: string };
 export type TxPlan = {
   chainId: 8453;
   action: TxAction;
   address: Address;
   index: { id: number; name: string } | null;
+  to?: { id: number; name: string };
   mode: "instant" | "queued" | null;
   summary: string;
   details: Record<string, number | string | null>;
@@ -34,8 +35,8 @@ const u6 = (x: bigint) => Number(formatUnits(x, 6));
 const withSuffix = (data: Hex) => concatHex([data, builderSuffix]);
 const step = (to: Address, data: Hex, description: string): TxStep => ({ to, data: withSuffix(data), value: "0", description });
 
-export async function planTx(q: { action?: string | null; index?: string | null; amount?: string | null; address?: string | null; mode?: string | null }): Promise<TxPlan> {
-  const actions: TxAction[] = ["deposit", "redeem", "requestRedeem", "claim"];
+export async function planTx(q: { action?: string | null; index?: string | null; to?: string | null; amount?: string | null; address?: string | null; mode?: string | null }): Promise<TxPlan> {
+  const actions: TxAction[] = ["deposit", "redeem", "requestRedeem", "claim", "switch"];
   const action = q.action as TxAction;
   if (!actions.includes(action)) throw new TxError("BAD_INPUT", `action must be one of ${actions.join(", ")}`);
   if (!q.address || !isAddress(q.address)) throw new TxError("BAD_INPUT", "address must be a 0x address");
@@ -53,14 +54,11 @@ export async function planTx(q: { action?: string | null; index?: string | null;
     };
   }
 
-  const id = Number(q.index);
-  if (!Number.isInteger(id) || !deployment.strategies.some((s) => s.id === id)) {
-    throw new TxError("BAD_INPUT", `index must be one of ${deployment.strategies.map((s) => `${s.id} (${s.key})`).join(", ")}`);
-  }
-  const d = deployment.strategies[id];
-  const name = `${INDEX_NAMES[d.key] ?? d.key} (${d.variant === "V3" ? "High Octane" : "Steady"})`;
+  const id = indexId(q.index, "index");
+  const name = indexName(id);
   const bid = BigInt(id);
   const amountStr = (q.amount ?? "").trim();
+  if (action === "switch") return planSwitch(address, id, indexId(q.to, "to"), amountStr, q.mode);
   const max = amountStr === "max" && action !== "deposit";
   if (!max && !/^\d+(\.\d{1,6})?$/.test(amountStr)) throw new TxError("BAD_INPUT", "amount must be a USDC amount with up to 6 decimals (or \"max\" to redeem everything)");
   const assets = max ? 0n : parseUnits(amountStr, 6);
@@ -144,5 +142,100 @@ export async function planTx(q: { action?: string | null; index?: string | null;
     details: { shares: e18(shares), estUsdc: gross, feeBps: 0, feeUsdc: 0 },
     notice: NOTICE, warnings: [],
     steps: [step(C.VirarVault, encodeFunctionData({ abi: vaultAbi, functionName: "requestRedeem", args: [bid, shares, address] }), `Request a queued redemption of ${fmt(e18(shares), 4)} ${name} shares`)],
+  };
+}
+
+function indexId(v: string | null | undefined, param: string): number {
+  const id = Number(v);
+  if (v == null || v === "" || !Number.isInteger(id) || !deployment.strategies.some((s) => s.id === id)) {
+    throw new TxError("BAD_INPUT", `${param} must be one of ${deployment.strategies.map((s) => `${s.id} (${s.key})`).join(", ")}`);
+  }
+  return id;
+}
+
+function indexName(id: number): string {
+  const d = deployment.strategies[id];
+  return `${INDEX_NAMES[d.key] ?? d.key} (${d.variant === "V3" ? "High Octane" : "Steady"})`;
+}
+
+/** Switch a position from one index to another through VirarSwitcher. Free (queued) unless mode=instant. */
+async function planSwitch(address: Address, fromId: number, toId: number, amountStr: string, modeQ?: string | null): Promise<TxPlan> {
+  const sw = (C as Record<string, Address | undefined>).VirarSwitcher;
+  if (!sw) throw new TxError("UNAVAILABLE", "Switching is not deployed yet.", 503);
+  if (fromId === toId) throw new TxError("BAD_INPUT", "index and to must be different indexes");
+  const max = amountStr === "max";
+  if (!max && !/^\d+(\.\d{1,6})?$/.test(amountStr)) throw new TxError("BAD_INPUT", "amount must be a USDC amount with up to 6 decimals (or \"max\" to switch everything)");
+  const assets = max ? 0n : parseUnits(amountStr, 6);
+  if (!max && assets === 0n) throw new TxError("BAD_INPUT", "amount must be greater than 0");
+  const mode: "instant" | "queued" = modeQ === "instant" ? "instant" : "queued";
+  const pc = client();
+  const from = BigInt(fromId), to = BigInt(toId);
+  const fromName = indexName(fromId), toName = indexName(toId);
+
+  const [shareToken, navPsRaw, paused] = await Promise.all([
+    pc.readContract({ address: C.VirarVault, abi: vaultAbi, functionName: "share", args: [from] }),
+    pc.readContract({ address: C.VirarVault, abi: vaultAbi, functionName: "navPerShare", args: [from] }),
+    pc.readContract({ address: sw, abi: switcherAbi, functionName: "paused" }),
+  ]);
+  if (paused) throw new TxError("PAUSED", "New switches are paused right now.");
+  const [shareBal, allowance] = await Promise.all([
+    pc.readContract({ address: shareToken, abi: erc20Abi, functionName: "balanceOf", args: [address] }),
+    pc.readContract({ address: shareToken, abi: erc20Abi, functionName: "allowance", args: [address, sw] }),
+  ]);
+  if (shareBal === 0n) throw new TxError("INSUFFICIENT_BALANCE", `No ${fromName} shares at this address.`);
+  const shares = max ? shareBal : (assets * 10n ** 12n * 10n ** 18n) / navPsRaw;
+  const navPs = e18(navPsRaw);
+  if (shares > shareBal) throw new TxError("INSUFFICIENT_BALANCE", `Amount is above this address's position: about ${usd(e18(shareBal) * navPs)}.`);
+  const gross = e18(shares) * navPs;
+
+  const steps: TxStep[] = [];
+  if (allowance < shares) {
+    steps.push(step(shareToken, encodeFunctionData({ abi: erc20Abi, functionName: "approve", args: [sw, shares] }), `Approve ${fmt(e18(shares), 4)} ${fromName} shares for the Virar switcher`));
+  }
+
+  if (mode === "queued") {
+    steps.push(step(sw, encodeFunctionData({ abi: switcherAbi, functionName: "switchQueued", args: [from, to, shares] }),
+      `Queue a free switch of ${fmt(e18(shares), 4)} ${fromName} shares into ${toName}`));
+    return {
+      chainId: 8453, action: "switch", address, index: { id: fromId, name: fromName }, to: { id: toId, name: toName }, mode,
+      summary: `Free switch of ${fmt(e18(shares), 4)} ${fromName} shares (about ${usd(gross)} at today's NAV) into ${toName}. No fee. ` +
+        `The redemption settles at the next price round; the keeper then queues the deposit into ${toName} for this address, which settles at the round after. ` +
+        `If ${toName} is full or paused by then, the USDC is sent to this address instead.` + (steps.length > 1 ? " Includes a share approval first." : ""),
+      details: { shares: e18(shares), estUsdc: gross, feeBps: 0, feeUsdc: 0 },
+      notice: NOTICE, warnings: [], steps,
+    };
+  }
+
+  const [stFrom, stTo, exitBps, out, avail, book, navTo, capTo, globalCap, totalNav] = await Promise.all([
+    pc.readContract({ address: C.VirarVault, abi: vaultAbi, functionName: "instantStatus", args: [from] }),
+    pc.readContract({ address: C.VirarVault, abi: vaultAbi, functionName: "instantStatus", args: [to] }),
+    pc.readContract({ address: C.VirarVault, abi: vaultAbi, functionName: "exitFeeBps" }),
+    pc.readContract({ address: C.VirarVault, abi: vaultAbi, functionName: "previewRedeem", args: [from, shares] }),
+    pc.readContract({ address: C.VirarVault, abi: vaultAbi, functionName: "availableUsdc" }),
+    pc.readContract({ address: C.VirarVault, abi: vaultAbi, functionName: "usdcBook", args: [from] }),
+    pc.readContract({ address: C.VirarVault, abi: vaultAbi, functionName: "nav", args: [to] }),
+    pc.readContract({ address: C.VirarVault, abi: vaultAbi, functionName: "tvlCap", args: [to] }),
+    pc.readContract({ address: C.VirarVault, abi: vaultAbi, functionName: "globalCap" }),
+    pc.readContract({ address: C.VirarVault, abi: vaultAbi, functionName: "totalNav" }),
+  ]);
+  if (!stFrom[0] || !stTo[0]) throw new TxError("OUTSIDE_WINDOW", "Outside the trading window: instant switching is closed for one of the indexes. Use the free switch (mode=queued).");
+  const limit = Math.min(u6(avail), Math.max(0, u6(book)));
+  if (u6(out) > limit) throw new TxError("INSUFFICIENT_INSTANT_LIQUIDITY", `Insufficient instant liquidity: up to ${usd(limit)} can leave ${fromName} instantly right now. Use the free switch (mode=queued).`);
+  const capLeft = Math.max(0, Math.min(e18(capTo) - e18(navTo), e18(globalCap) - e18(totalNav)));
+  if (u6(out) > capLeft) throw new TxError("CAP_REACHED", `Cap reached: ${toName} can take ${usd(capLeft)} more.`);
+  const redeemBps = Number(exitBps) + Number(stFrom[1]);
+  const depositBps = Number(stTo[1]);
+  const usdcOut = u6(out);
+  const fee = gross - usdcOut + (usdcOut * depositBps) / 1e4;
+  const minOut = (out * (10_000n - SWITCH_SLIPPAGE_BPS)) / 10_000n;
+  steps.push(step(sw, encodeFunctionData({ abi: switcherAbi, functionName: "switchInstant", args: [from, to, shares, minOut] }),
+    `Switch ${fmt(e18(shares), 4)} ${fromName} shares into ${toName} now`));
+  return {
+    chainId: 8453, action: "switch", address, index: { id: fromId, name: fromName }, to: { id: toId, name: toName }, mode,
+    summary: `Instant switch of ${fmt(e18(shares), 4)} ${fromName} shares (about ${usd(gross)}) into ${toName} in one transaction. ` +
+      `Fee: ${redeemBps} bps on the way out${depositBps ? ` and ${depositBps} bps off-hours on the way in` : ""} (${usd(fee)} total), kept in the vault. ` +
+      `About ${usd(usdcOut)} moves into ${toName}; the switch reverts if NAV moves more than ${Number(SWITCH_SLIPPAGE_BPS) / 100}% before it lands.` + (steps.length > 1 ? " Includes a share approval first." : ""),
+    details: { shares: e18(shares), grossUsdc: gross, redeemFeeBps: redeemBps, depositFeeBps: depositBps, feeUsdc: fee, estUsdc: usdcOut, minUsdcOut: u6(minOut) },
+    notice: NOTICE, warnings: [], steps,
   };
 }
