@@ -2,12 +2,12 @@
 // calls to sign: {chainId, steps: [{to, data, value, description}]}, with the ERC-8021 Builder Code suffix already
 // appended to each data and a plain-English summary (amount, fee, instant or queued, cap left).
 import { concatHex, encodeFunctionData, formatUnits, getAddress, isAddress, parseUnits, type Address, type Hex } from "viem";
-import deployment from "../../../../deployments/base.json";
+import { deployment } from "@/lib/deployment";
 import { builderSuffix } from "../builder";
-import { C, INDEX_NAMES, SWITCH_SLIPPAGE_BPS, USDC, erc20Abi, switcherAbi, vaultAbi } from "../contracts";
+import { C, INDEX_NAMES, SWITCH_SLIPPAGE_BPS, USDC, VAULT_VERSION, deploymentV1, erc20Abi, switcherAbi, vaultAbi } from "../contracts";
 import { client } from "./rpc";
 
-export type TxAction = "deposit" | "redeem" | "requestRedeem" | "claim" | "switch";
+export type TxAction = "deposit" | "redeem" | "requestRedeem" | "claim" | "switch" | "migrate";
 export type TxStep = { to: Address; data: Hex; value: "0"; description: string };
 export type TxPlan = {
   chainId: 8453;
@@ -36,12 +36,14 @@ const withSuffix = (data: Hex) => concatHex([data, builderSuffix]);
 const step = (to: Address, data: Hex, description: string): TxStep => ({ to, data: withSuffix(data), value: "0", description });
 
 export async function planTx(q: { action?: string | null; index?: string | null; to?: string | null; amount?: string | null; address?: string | null; mode?: string | null }): Promise<TxPlan> {
-  const actions: TxAction[] = ["deposit", "redeem", "requestRedeem", "claim", "switch"];
+  const actions: TxAction[] = ["deposit", "redeem", "requestRedeem", "claim", "switch", "migrate"];
   const action = q.action as TxAction;
   if (!actions.includes(action)) throw new TxError("BAD_INPUT", `action must be one of ${actions.join(", ")}`);
   if (!q.address || !isAddress(q.address)) throw new TxError("BAD_INPUT", "address must be a 0x address");
   const address = getAddress(q.address);
   const pc = client();
+
+  if (action === "migrate") return planMigrate(address, q.index);
 
   if (action === "claim") {
     const claimable = await pc.readContract({ address: C.VirarVault, abi: vaultAbi, functionName: "claimable", args: [address] });
@@ -160,9 +162,10 @@ function indexName(id: number): string {
 
 /** Switch a position from one index to another through VirarSwitcher. Free (queued) unless mode=instant. */
 async function planSwitch(address: Address, fromId: number, toId: number, amountStr: string, modeQ?: string | null): Promise<TxPlan> {
+  if (fromId === toId) throw new TxError("BAD_INPUT", "index and to must be different indexes");
+  if (VAULT_VERSION === 2 && modeQ === "instant") return planNativeSwitch(address, fromId, toId, amountStr);
   const sw = (C as Record<string, Address | undefined>).VirarSwitcher;
   if (!sw) throw new TxError("UNAVAILABLE", "Switching is not deployed yet.", 503);
-  if (fromId === toId) throw new TxError("BAD_INPUT", "index and to must be different indexes");
   const max = amountStr === "max";
   if (!max && !/^\d+(\.\d{1,6})?$/.test(amountStr)) throw new TxError("BAD_INPUT", "amount must be a USDC amount with up to 6 decimals (or \"max\" to switch everything)");
   const assets = max ? 0n : parseUnits(amountStr, 6);
@@ -236,6 +239,91 @@ async function planSwitch(address: Address, fromId: number, toId: number, amount
       `Fee: ${redeemBps} bps on the way out${depositBps ? ` and ${depositBps} bps off-hours on the way in` : ""} (${usd(fee)} total), kept in the vault. ` +
       `About ${usd(usdcOut)} moves into ${toName}; the switch reverts if NAV moves more than ${Number(SWITCH_SLIPPAGE_BPS) / 100}% before it lands.` + (steps.length > 1 ? " Includes a share approval first." : ""),
     details: { shares: e18(shares), grossUsdc: gross, redeemFeeBps: redeemBps, depositFeeBps: depositBps, feeUsdc: fee, estUsdc: usdcOut, minUsdcOut: u6(minOut) },
+    notice: NOTICE, warnings: [], steps,
+  };
+}
+
+/** Shares of `fromId` for a USDC amount at today's NAV ("max" = whole balance), with the balance checks. */
+async function sharesFor(vault: Address, address: Address, id: number, amountStr: string) {
+  const pc = client();
+  const max = amountStr === "max";
+  if (!max && !/^\d+(\.\d{1,6})?$/.test(amountStr)) throw new TxError("BAD_INPUT", "amount must be a USDC amount with up to 6 decimals (or \"max\" for the whole position)");
+  const assets = max ? 0n : parseUnits(amountStr, 6);
+  if (!max && assets === 0n) throw new TxError("BAD_INPUT", "amount must be greater than 0");
+  const [token, navPsRaw] = await Promise.all([
+    pc.readContract({ address: vault, abi: vaultAbi, functionName: "share", args: [BigInt(id)] }),
+    pc.readContract({ address: vault, abi: vaultAbi, functionName: "navPerShare", args: [BigInt(id)] }),
+  ]);
+  const bal = await pc.readContract({ address: token, abi: erc20Abi, functionName: "balanceOf", args: [address] });
+  if (bal === 0n) throw new TxError("INSUFFICIENT_BALANCE", `No ${indexName(id)} shares at this address.`);
+  const shares = max ? bal : (assets * 10n ** 30n) / navPsRaw;
+  if (shares > bal) throw new TxError("INSUFFICIENT_BALANCE", `Amount is above this address's position: about ${usd(e18(bal) * e18(navPsRaw))}.`);
+  return { shares, navPs: e18(navPsRaw), navPsRaw };
+}
+
+/** Vault v2 native switch: burn from-shares and mint to-shares at the same oracle NAV, one call, no approval. */
+async function planNativeSwitch(address: Address, fromId: number, toId: number, amountStr: string): Promise<TxPlan> {
+  const pc = client();
+  const from = BigInt(fromId), to = BigInt(toId);
+  const fromName = indexName(fromId), toName = indexName(toId);
+  const { shares, navPs } = await sharesFor(C.VirarVault, address, fromId, amountStr);
+  const [stFrom, stTo, feeBps, navPsTo, navTo, capTo] = await Promise.all([
+    pc.readContract({ address: C.VirarVault, abi: vaultAbi, functionName: "instantStatus", args: [from] }),
+    pc.readContract({ address: C.VirarVault, abi: vaultAbi, functionName: "instantStatus", args: [to] }),
+    pc.readContract({ address: C.VirarVault, abi: vaultAbi, functionName: "switchFeeBps" }),
+    pc.readContract({ address: C.VirarVault, abi: vaultAbi, functionName: "navPerShare", args: [to] }),
+    pc.readContract({ address: C.VirarVault, abi: vaultAbi, functionName: "nav", args: [to] }),
+    pc.readContract({ address: C.VirarVault, abi: vaultAbi, functionName: "tvlCap", args: [to] }),
+  ]);
+  if (!stFrom[0] || !stTo[0]) throw new TxError("OUTSIDE_WINDOW", "Outside the trading window: the native switch needs live, in-session feeds on both indexes. Use the free switch (mode=queued).");
+  const bps = Number(feeBps) + Number(stFrom[1]);
+  const gross = e18(shares) * navPs;
+  const moved = gross * (1 - bps / 1e4);
+  const capLeft = Math.max(0, e18(capTo) - e18(navTo));
+  if (moved > capLeft) throw new TxError("CAP_REACHED", `Cap reached: ${toName} can take ${usd(capLeft)} more.`);
+  const expShares = (parseUnits(moved.toFixed(12), 18) * 10n ** 18n) / navPsTo;
+  const minOut = (expShares * (10_000n - SWITCH_SLIPPAGE_BPS)) / 10_000n;
+  return {
+    chainId: 8453, action: "switch", address, index: { id: fromId, name: fromName }, to: { id: toId, name: toName }, mode: "instant",
+    summary: `Instant native switch of ${fmt(e18(shares), 4)} ${fromName} shares (about ${usd(gross)}) into ${toName}, in one call with no approval. ` +
+      `Fee: ${bps} bps (${usd(gross - moved)}), kept in the vault. About ${fmt(e18(expShares), 4)} ${toName} shares; the call reverts below ${fmt(e18(minOut), 4)}.`,
+    details: { shares: e18(shares), grossUsdc: gross, feeBps: bps, feeUsdc: gross - moved, estUsdc: moved, estShares: e18(expShares), minSharesOut: e18(minOut) },
+    notice: NOTICE, warnings: [],
+    steps: [step(C.VirarVault, encodeFunctionData({ abi: vaultAbi, functionName: "switchIndex", args: [from, to, shares, minOut] }), `Switch ${fmt(e18(shares), 4)} ${fromName} shares into ${toName}`)],
+  };
+}
+
+/** Moves a whole v1 position (one index) to vault v2: redeem in v1, then deposit the USDC into the same index in v2.
+ *  Holder-signed; only offered once v2 is the active vault. */
+async function planMigrate(address: Address, indexQ?: string | null): Promise<TxPlan> {
+  if (VAULT_VERSION !== 2) throw new TxError("UNAVAILABLE", "Migration opens when vault v2 goes live.", 503);
+  const id = indexId(indexQ, "index");
+  const pc = client();
+  const v1 = deploymentV1.contracts.VirarVault as Address;
+  const name = indexName(id);
+  const { shares, navPs } = await sharesFor(v1, address, id, "max");
+  const [instant, out, allowance] = await Promise.all([
+    pc.readContract({ address: v1, abi: vaultAbi, functionName: "instantStatus", args: [BigInt(id)] }),
+    pc.readContract({ address: v1, abi: vaultAbi, functionName: "previewRedeem", args: [BigInt(id), shares] }),
+    pc.readContract({ address: USDC, abi: erc20Abi, functionName: "allowance", args: [address, C.VirarVault] }),
+  ]);
+  const gross = e18(shares) * navPs;
+  if (!instant[0]) {
+    return {
+      chainId: 8453, action: "migrate", address, index: { id, name }, mode: "queued",
+      summary: `Step 1 of 2 to move ${name} to the new vault: queue a free redemption of your ${fmt(e18(shares), 4)} v1 shares (about ${usd(gross)}). After it settles, claim the USDC and deposit it into ${name} in the new vault (action=deposit).`,
+      details: { shares: e18(shares), estUsdc: gross, feeBps: 0 },
+      notice: NOTICE, warnings: [],
+      steps: [step(v1, encodeFunctionData({ abi: vaultAbi, functionName: "requestRedeem", args: [BigInt(id), shares, address] }), `Queue a free redemption of ${fmt(e18(shares), 4)} ${name} shares from vault v1`)],
+    };
+  }
+  const steps: TxStep[] = [step(v1, encodeFunctionData({ abi: vaultAbi, functionName: "redeem", args: [BigInt(id), shares, address] }), `Redeem ${fmt(e18(shares), 4)} ${name} shares from vault v1`)];
+  if (allowance < out) steps.push(step(USDC, encodeFunctionData({ abi: erc20Abi, functionName: "approve", args: [C.VirarVault, out] }), `Approve ${usd(u6(out))} USDC for vault v2`));
+  steps.push(step(C.VirarVault, encodeFunctionData({ abi: vaultAbi, functionName: "deposit", args: [BigInt(id), out, address] }), `Deposit ${usd(u6(out))} USDC into ${name} in vault v2`));
+  return {
+    chainId: 8453, action: "migrate", address, index: { id, name }, mode: "instant",
+    summary: `Move ${name} to the new vault: redeem ${fmt(e18(shares), 4)} v1 shares (about ${usd(gross)}, ${usd(gross - u6(out))} v1 exit fee) and deposit ${usd(u6(out))} USDC into ${name} in vault v2.`,
+    details: { shares: e18(shares), grossUsdc: gross, estUsdc: u6(out) },
     notice: NOTICE, warnings: [], steps,
   };
 }

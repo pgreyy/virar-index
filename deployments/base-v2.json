@@ -1,0 +1,83 @@
+{
+  "deployed": false,
+  "vaultVersion": 2,
+  "chainId": 8453,
+  "deployedAt": null,
+  "startBlock": "0",
+  "deployer": "0x1f16a823a9186b2FC5a6A0C009Bc2d965bAA29B6",
+  "admin": "0x2AA5Abf7D1Bc6F440f8DeD377133a9f469498084",
+  "keeper": "0x0F83aada87c280A601d39350C49F4466C06A0766",
+  "builderCodeSuffix": "0x62635f76737770346465730b0080218021802180218021802180218021",
+  "contracts": {
+    "VirarStrategyRegistry": "0x278d1E6f4bbDd47F60EB05f3ed5C5F20b9Be439B",
+    "VirarSignalOracle": "0x547bB8dB77956C6Ff93Ce575b243a4a82A9aF105",
+    "VirarFeeModule": "0x01d5f6DE4f3bc81ea3307316b85e153d82890a34",
+    "VirarShareFactory": "",
+    "VirarVault": "",
+    "VirarRebalancer": "",
+    "VirarYieldAdapter": "",
+    "VirarSwitcher": ""
+  },
+  "switcher": {
+    "receiverImpl": ""
+  },
+  "strategies": [
+    {
+      "id": 0,
+      "key": "flagship",
+      "name": "Virar Flagship",
+      "variant": "V2",
+      "engineStrategy": "flagship",
+      "share": "",
+      "tvlCapUsd": 10000
+    },
+    {
+      "id": 1,
+      "key": "ai-eth",
+      "name": "Virar AI vs ETH",
+      "variant": "V2",
+      "engineStrategy": "preset-a",
+      "share": "",
+      "tvlCapUsd": 15000
+    },
+    {
+      "id": 2,
+      "key": "saylor",
+      "name": "Virar Saylor Trade",
+      "variant": "V2",
+      "engineStrategy": "preset-b",
+      "share": "",
+      "tvlCapUsd": 10000
+    },
+    {
+      "id": 3,
+      "key": "defensive",
+      "name": "Virar Defensive",
+      "variant": "V2",
+      "engineStrategy": "preset-c",
+      "share": "",
+      "tvlCapUsd": 15000
+    },
+    {
+      "id": 4,
+      "key": "ai-eth-octane",
+      "name": "Virar AI vs ETH High Octane",
+      "variant": "V3",
+      "engineStrategy": "preset-a",
+      "share": "",
+      "tvlCapUsd": 15000
+    },
+    {
+      "id": 5,
+      "key": "saylor-octane",
+      "name": "Virar Saylor Trade High Octane",
+      "variant": "V3",
+      "engineStrategy": "preset-b",
+      "share": "",
+      "tvlCapUsd": 10000
+    }
+  ],
+  "ownership": "two-step: ADMIN is pendingOwner until acceptOwnership() on each contract",
+  "txs": [],
+  "totalCostWei": "0"
+}

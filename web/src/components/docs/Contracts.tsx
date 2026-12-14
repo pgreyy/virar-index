@@ -1,5 +1,5 @@
-// Every address in deployments/base.json with a Blockscout link and its Sourcify verification status (checked daily).
-import deployment from "../../../../deployments/base.json";
+// Every address of the active deployment (deployments/active.json) with a Blockscout link and its Sourcify verification status (checked daily).
+import { deployment } from "@/lib/deployment";
 import { EXPLORER } from "@/lib/contracts";
 
 async function sourcify(address: string): Promise<string> {

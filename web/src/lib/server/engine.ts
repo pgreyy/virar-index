@@ -7,7 +7,7 @@ import { runDeployed } from "../../../../engine/keeper/run.js";
 import type { Market } from "../../../../engine/backtest/sim.js";
 import type { Numeraire } from "../../../../engine/backtest/config.js";
 import cfg from "../../../../deployments/config.base.json";
-import deployment from "../../../../deployments/base.json";
+import { deployment } from "@/lib/deployment";
 import costCurve from "../../../../engine/keeper/cost-curve.json";
 
 export type RatioStat = { votes: (1 | -1)[]; deltas: number[]; flipPct: number };

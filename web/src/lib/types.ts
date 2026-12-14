@@ -50,6 +50,8 @@ export type ProtocolState = {
   partnerScoreHistory: { date: string; ETH: number; BTC: number }[]; // last 90 sessions
   indexes: IndexState[];
   vault: {
+    version: 1 | 2; // deployments/active.json
+    address: string;
     totalTvl: number;
     globalCap: number;
     exitFeeBps: number;

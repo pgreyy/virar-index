@@ -288,5 +288,10 @@
       "dynamicPartners": false
     }
   ],
-  "_capsFrom": "liquidity run 2026-11-30T14:59:38.869Z, rule: neutral"
+  "_capsFrom": "liquidity run 2026-11-30T14:59:38.869Z, rule: neutral",
+  "vaultV2": {
+    "switchFeeBps": 5,
+    "liquidBps": 3000,
+    "_note": "Vault v2 only (engine/deploy/deploy-v2.ts): native switch fee (max 100) and the yield adapter's idle share."
+  }
 }

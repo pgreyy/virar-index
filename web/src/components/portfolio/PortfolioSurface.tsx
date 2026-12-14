@@ -11,6 +11,7 @@ import { WalletButton } from "@/components/chrome/WalletButton";
 import { TxButton, type TxStatus } from "@/components/ui/button";
 import { plainError } from "@/components/deposit/DepositCard";
 import { PendingSwitches, SwitchCard } from "@/components/switch/SwitchCard";
+import { MigrateV1 } from "@/components/portfolio/MigrateV1";
 import { C, EXPLORER, vaultAbi } from "@/lib/contracts";
 import { pct, short, signedPct, usd } from "@/lib/format";
 import type { Portfolio } from "@/lib/server/portfolio";
@@ -169,6 +170,8 @@ export function PortfolioSurface() {
               </table>
             </div>
           </section>
+
+          {!readOnly && <MigrateV1 />}
 
           {!readOnly && (
             <section id="switch" className={`${card} scroll-mt-28`}>

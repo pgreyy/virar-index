@@ -3,7 +3,8 @@
 // Free: a queued redemption (no fee) that the keeper turns into a queued deposit for the user at the next price round.
 // Instant: redeem and deposit in one transaction while both indexes are open for instant trades (exit fee, plus the
 // off-hours fee on each leg when it applies). Approve plus switch go as one batched call when the wallet supports
-// atomic batches (EIP-5792), otherwise as two transactions.
+// atomic batches (EIP-5792), otherwise as two transactions. With vault v2 (deployments/active.json), Instant uses the
+// vault's native switchIndex instead: no approval, no USDC leaves the vault, and only the switch fee applies.
 import { useState } from "react";
 import { concatHex, encodeFunctionData, formatUnits, parseUnits, type Address, type Hex } from "viem";
 import { useAccount, useCapabilities, useConfig, usePublicClient, useReadContracts, useSendCalls, useWriteContract } from "wagmi";
@@ -14,7 +15,7 @@ import { Select } from "@/components/ui/menu";
 import { SegmentedControl } from "@/components/ui/segmented-control";
 import { useProtocolState } from "@/components/providers";
 import { plainError } from "@/components/deposit/DepositCard";
-import { C, EXPLORER, SWITCH_SLIPPAGE_BPS, erc20Abi, switcherAbi, vaultAbi } from "@/lib/contracts";
+import { C, EXPLORER, SWITCH_SLIPPAGE_BPS, VAULT_VERSION, erc20Abi, switcherAbi, vaultAbi } from "@/lib/contracts";
 import { usd } from "@/lib/format";
 import { builderSuffix } from "@/lib/wagmi";
 
@@ -88,23 +89,38 @@ export function SwitchCard({ layout = "wide", defaultFrom }: { layout?: "wide" |
   });
   const outRaw = (preview.data?.[0]?.result as bigint | undefined) ?? 0n;
 
+  const native = VAULT_VERSION === 2 && mode === "INSTANT";
+  const v2r = useReadContracts({
+    contracts: [
+      { address: C.VirarVault, abi: vaultAbi, functionName: "switchFeeBps", chainId: base.id },
+      { address: C.VirarVault, abi: vaultAbi, functionName: "navPerShare", args: [bt], chainId: base.id },
+    ],
+    query: { enabled: VAULT_VERSION === 2, refetchInterval: 30_000 },
+  });
+  const switchFeeBps = Number((v2r.data?.[0]?.result as number | undefined) ?? 5);
+  const navPsTo = (v2r.data?.[1]?.result as bigint | undefined) ?? 10n ** 18n;
+
   const instantOpen = !!stFrom?.[0] && !!stTo?.[0];
   const offFrom = Number(stFrom?.[1] ?? 0n), offTo = Number(stTo?.[1] ?? 0n);
-  const redeemBps = exitBps + offFrom;
-  const out = mode === "INSTANT" && outRaw > 0n ? Number(formatUnits(outRaw, 6)) : gross * (1 - redeemBps / 1e4);
-  const feeUsd = mode === "INSTANT" ? gross - out + (out * offTo) / 1e4 : 0;
+  const redeemBps = native ? switchFeeBps + offFrom : exitBps + offFrom;
+  const out = native ? gross * (1 - redeemBps / 1e4)
+    : mode === "INSTANT" && outRaw > 0n ? Number(formatUnits(outRaw, 6)) : gross * (1 - redeemBps / 1e4);
+  const feeUsd = native ? gross - out : mode === "INSTANT" ? gross - out + (out * offTo) / 1e4 : 0;
+  // native switch: shares expected in the target index, less the slippage allowance
+  const minSharesOut = navPsTo > 0n
+    ? (parseUnits(out.toFixed(12), 18) * 10n ** 18n / navPsTo) * (10_000n - SWITCH_SLIPPAGE_BPS) / 10_000n : 0n;
   const instantLimit = Number(formatUnits(avail < (book > 0n ? book : 0n) ? avail : book > 0n ? book : 0n, 6));
   const toIx = indexes.find((x) => x.id === to);
   const capLeft = toIx ? Math.max(0, Math.min(toIx.cap - toIx.tvl, (st?.vault.globalCap ?? Infinity) - (st?.vault.totalTvl ?? 0))) : Infinity;
   const instantBlock = mode !== "INSTANT" ? null
     : !instantOpen ? "Instant switching is closed for one of these indexes right now (outside US hours or feeds paused). The free switch works any time."
-    : out > instantLimit ? `Larger than instant liquidity (up to ${usd(instantLimit)}). Use the free switch.`
+    : !native && out > instantLimit ? `Larger than instant liquidity (up to ${usd(instantLimit)}). Use the free switch.`
     : out > capLeft ? `${toIx?.name ?? "The target"} can take ${usd(capLeft)} more.` : null;
 
   const wrongChain = isConnected && chainId !== base.id;
-  const needApprove = shares > 0n && allowance < shares;
+  const needApprove = !native && shares > 0n && allowance < shares;
   const overBal = shares > shareBal;
-  const disabled = !SW || paused || !isConnected || wrongChain || busy || shares === 0n || overBal || from === to || !!instantBlock;
+  const disabled = (!SW && !native) || (paused && !native) || !isConnected || wrongChain || busy || shares === 0n || overBal || from === to || !!instantBlock;
 
   const call = (): { to: Address; data: Hex } => {
     const minOut = (outRaw * (10_000n - SWITCH_SLIPPAGE_BPS)) / 10_000n;
@@ -123,9 +139,21 @@ export function SwitchCard({ layout = "wide", defaultFrom }: { layout?: "wide" |
   };
 
   const submit = async () => {
-    if (!pc || !address || !SW || !shareToken) return;
+    if (!pc || !address || !shareToken) return;
     setBusy(true); setToast(null);
     try {
+      if (native) {
+        const w = { address: C.VirarVault, abi: vaultAbi, functionName: "switchIndex", args: [bf, bt, shares, minSharesOut] } as const;
+        await pc.simulateContract({ ...w, account: address, dataSuffix: builderSuffix });
+        setStatus("confirm");
+        const hash = await writeContractAsync({ ...w, dataSuffix: builderSuffix, chainId: base.id });
+        setStatus("pending");
+        const rc = await pc.waitForTransactionReceipt({ hash });
+        if (rc.status !== "success") throw new Error("Transaction reverted");
+        finish(hash);
+        return;
+      }
+      if (!SW) return;
       const approveData = encodeFunctionData({ abi: erc20Abi, functionName: "approve", args: [SW, shares] });
       const main = call();
       if (needApprove && atomic) {
@@ -172,7 +200,7 @@ export function SwitchCard({ layout = "wide", defaultFrom }: { layout?: "wide" |
   const row = (k: string, v: React.ReactNode, tone = "text-ink") => (
     <div className="flex justify-between gap-3"><span className="text-muted">{k}</span><span className={`text-right ${tone}`}>{v}</span></div>
   );
-  const label = !SW ? "Switching is not live yet" : paused ? "New switches are paused" : !isConnected ? "Connect a wallet" : wrongChain ? "Switch to Base"
+  const label = !SW && !native ? "Switching is not live yet" : paused && !native ? "New switches are paused" : !isConnected ? "Connect a wallet" : wrongChain ? "Switch to Base"
     : from === to ? "Pick two different indexes"
     : `${needApprove ? (atomic ? "Approve and switch (one step)" : "Approve, then switch") : mode === "INSTANT" ? "Switch now" : "Queue free switch"}`;
 
@@ -208,8 +236,9 @@ export function SwitchCard({ layout = "wide", defaultFrom }: { layout?: "wide" |
       </div>
 
       <div className="space-y-2 rounded-[3px] border border-line-subtle bg-canvas p-3.5">
-        {row("Timing", mode === "FREE" ? "NEXT ROUND · two price rounds, finished by the keeper" : "INSTANT · one transaction", mode === "FREE" ? "font-semibold text-warn" : "font-semibold text-pos")}
+        {row("Timing", mode === "FREE" ? "NEXT ROUND · two price rounds, finished by the keeper" : native ? "INSTANT · native switch, no swap" : "INSTANT · one transaction", mode === "FREE" ? "font-semibold text-warn" : "font-semibold text-pos")}
         {row("Fee", mode === "FREE" ? "0 bps · no fee"
+          : native ? `${redeemBps} bps switch fee${offFrom ? " (incl. off-hours)" : ""} = ${usd(feeUsd)} · stays in the vault`
           : `${redeemBps} bps out${offTo ? ` + ${offTo} bps in (off-hours)` : ""} = ${usd(feeUsd)} · stays in the vault`)}
         {row("Moves into the new index", `${mode === "FREE" ? "about " : ""}${usd(mode === "FREE" ? gross : out)}`, "font-bold text-ink")}
         {mode === "INSTANT" && row("Protection", `reverts if NAV moves more than ${Number(SWITCH_SLIPPAGE_BPS) / 100}%`)}

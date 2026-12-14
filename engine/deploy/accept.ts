@@ -1,4 +1,4 @@
-// Prints the six acceptOwnership() calls ADMIN_ADDRESS has to make (to= and data=), for a wallet or Safe.
+// Prints the acceptOwnership() calls ADMIN_ADDRESS has to make (only contracts where it is the pending owner) (to= and data=), for a wallet or Safe.
 // In a fork dry run, --impersonate sends them through anvil without any key.
 //   npx tsx deploy/accept.ts ../deployments/base.json [--impersonate]
 import "../src/env.js";
@@ -15,7 +15,11 @@ const pub = createPublicClient({ chain: base, transport: http(rpc) });
 
 async function main() {
   if (impersonate) await pub.request({ method: "anvil_impersonateAccount" as any, params: [d.admin] as any });
-  for (const [name, addr] of Object.entries<Address>(d.contracts)) {
+  for (const [key, addr] of Object.entries<Address>(d.contracts)) {
+    const name = key === "VirarVault" && d.vaultVersion === 2 ? "VirarVaultV2" : key;
+    if (!addr || name === "VirarShareFactory") continue;
+    const pending = await pub.readContract({ address: addr, abi: artifact(name).abi, functionName: "pendingOwner", args: [] } as any).catch(() => null);
+    if (!pending || String(pending).toLowerCase() !== String(d.admin).toLowerCase()) continue;
     const data = withSuffix(encodeFunctionData({ abi: artifact(name).abi, functionName: "acceptOwnership", args: [] } as any), builderSuffix());
     if (!impersonate) {
       console.log(`${name}: https://base.blockscout.com/address/${addr}?tab=write_contract -> connect the ADMIN wallet, open "acceptOwnership", click Write`);

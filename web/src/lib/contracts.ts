@@ -1,6 +1,7 @@
 // Deployed addresses and the minimal ABIs the app reads and writes.
 import { parseAbi, type Address } from "viem";
-import deployment from "../../../deployments/base.json";
+import { deployment } from "@/lib/deployment";
+export { VAULT_VERSION, deploymentV1 } from "@/lib/deployment";
 import { STOCK_TOKENS } from "../../../engine/src/addresses.js";
 
 export const C = deployment.contracts as Record<
@@ -41,6 +42,14 @@ export const vaultAbi = parseAbi([
   "function claim() returns (uint256 amount)",
   "function settle(uint256 id, uint256 maxCount) returns (uint256 done)",
   "function assetsOf(uint256 id) view returns (address[])",
+  // v2 only
+  "function switchIndex(uint256 fromId, uint256 toId, uint256 shares, uint256 minSharesOut) returns (uint256 sharesOut)",
+  "function switchFeeBps() view returns (uint16)",
+  "function cancelRequest(uint256 id, uint256 index) returns (uint256 amount)",
+  "error NotAuthorized()",
+  "error SameIndex()",
+  "error Slippage(uint256 out, uint256 min)",
+  "error NotPending(uint256 id, uint256 index)",
   "function holdings(uint256 id, address token) view returns (uint256)",
   "error NotOpen(uint256 id)",
   "error NotInSession(uint256 id)",

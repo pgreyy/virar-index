@@ -1,6 +1,6 @@
 # Virar contracts, indexes, fees and risks
 
-All on Base mainnet (chain id 8453). Every contract is verified on Sourcify (exact match). Live values (caps, fees, NAV, the trading window) come from `GET https://virar.greyy.cc/api/state`; the numbers below are the deployed settings and may be changed by the owner within the hard limits noted.
+All on Base mainnet (chain id 8453). These are vault v1, the live vault. A vault v2 (native index switch, ERC-7540 operators, cancellable requests, permit on shares) is built and tested but not deployed; `GET /api/state` → `vault.version` and `vault.address` always name the live one. Every contract is verified on Sourcify (exact match). Live values (caps, fees, NAV, the trading window) come from `GET https://virar.greyy.cc/api/state`; the numbers below are the deployed settings and may be changed by the owner within the hard limits noted.
 
 ## Contracts
 

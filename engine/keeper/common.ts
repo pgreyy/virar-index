@@ -9,7 +9,12 @@ import { feeOverride } from "../src/fees.js";
 import { builderSuffix, withSuffix } from "../src/builderCode.js";
 
 const ROOT = resolve(new URL(".", import.meta.url).pathname, "../..");
-export const deployment = JSON.parse(readFileSync(resolve(ROOT, process.env.DEPLOYMENT_FILE || "deployments/base.json"), "utf8"));
+// deployments/active.json "vaultVersion" picks the vault (1 = base.json, 2 = base-v2.json). VAULT_VERSION overrides it for
+// one run (for example to keep rebalancing v1 while positions migrate); DEPLOYMENT_FILE overrides both.
+const active = JSON.parse(readFileSync(resolve(ROOT, "deployments/active.json"), "utf8"));
+export const VAULT_VERSION = Number(process.env.VAULT_VERSION || active.vaultVersion) === 2 ? 2 : 1;
+export const deployment = JSON.parse(readFileSync(resolve(ROOT, process.env.DEPLOYMENT_FILE || (VAULT_VERSION === 2 ? "deployments/base-v2.json" : "deployments/base.json")), "utf8"));
+if (!process.env.DEPLOYMENT_FILE && VAULT_VERSION === 2 && !deployment.deployed) throw new Error("vault v2 selected but deployments/base-v2.json is not deployed");
 export const C = deployment.contracts as Record<string, Address>;
 export const rpc = process.env.RPC_URL || process.env.BASE_RPC_URL || "https://mainnet.base.org";
 export const pub = createPublicClient({ chain: base, transport: http(rpc, { retryCount: 3, timeout: Number(process.env.RPC_TIMEOUT_MS ?? 60_000) }) });

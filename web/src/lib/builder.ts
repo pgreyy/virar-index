@@ -2,7 +2,7 @@
 // Falls back to the suffix the deploy used.
 import { Attribution } from "ox/erc8021";
 import type { Hex } from "viem";
-import deployment from "../../../deployments/base.json";
+import { deployment } from "@/lib/deployment";
 
 export const builderSuffix: Hex = process.env.NEXT_PUBLIC_BUILDER_CODE
   ? Attribution.toDataSuffix({ codes: [process.env.NEXT_PUBLIC_BUILDER_CODE] })

@@ -30,7 +30,7 @@ Virar runs six indexes in one shared vault on Base (chain id 8453). Each index i
 
 | Parameter | Values |
 |---|---|
-| `action` | `deposit` (instant when the window is open, otherwise a free queued request), `redeem` (instant only), `requestRedeem` (queued, free), `claim`, `switch` (move a position from `index` to `to`) |
+| `action` | `deposit` (instant when the window is open, otherwise a free queued request), `redeem` (instant only), `requestRedeem` (queued, free), `claim`, `switch` (move a position from `index` to `to`), `migrate` (only once vault v2 is live: move the whole v1 position in `index` to v2) |
 | `index` | The index to deposit into, redeem from, or switch out of: `0` Flagship (Steady, dynamic rivals) · `1` AI vs ETH (Steady) · `2` Saylor Trade (Steady) · `3` Defensive (Steady) · `4` AI vs ETH (High Octane) · `5` Saylor Trade (High Octane). Not needed for `claim` |
 | `to` | Only for `switch`: the index to move into (same ids as `index`) |
 | `amount` | USDC with up to 6 decimals. For `redeem`, `requestRedeem` and `switch` it is converted to shares at the current NAV; `max` takes the whole position |
@@ -59,6 +59,9 @@ From `/api/state`, take the slot in the Flagship (or the index the user names): 
 2. Try `GET /api/tx?action=redeem&index=3&amount=max&address=<addr>`.
 3. If the answer is `OUTSIDE_WINDOW` or `INSUFFICIENT_INSTANT_LIQUIDITY`, explain why and offer the queued route: `action=requestRedeem` (free; settles at the next price round, then the user claims).
 4. Confirm, submit, report. For queued redemptions, remind the user to claim later (`action=claim`).
+
+### Vault version
+`GET /api/state` → `vault.version` (1 or 2) and `vault.address` say which vault is live; `/api/tx` always prepares calls for that vault, so never hard-code addresses. With vault v2, `mode=instant` on `switch` is a native switch inside the vault: one call, no approval, only the switch fee (0.05% by default, shown in `details.feeBps`). If the user still holds v1 shares after v2 goes live, offer `action=migrate&index=<id>`.
 
 ### "Switch $X from Defensive to Flagship"
 1. `GET /api/tx?action=switch&index=3&to=0&amount=<X>&address=<addr>` (use `amount=max` for "all of it"). Free by default; add `mode=instant` only if the user asks for an instant switch.

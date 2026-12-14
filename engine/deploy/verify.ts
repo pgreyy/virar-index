@@ -21,7 +21,17 @@ if (verifier === "etherscan" && !process.env.ETHERSCAN_API_KEY) throw new Error(
 
 const a = (x: string) => ({ type: "address", value: x });
 const C = d.contracts;
-const jobs: { name: string; addr: string; args: { type: string; value: unknown }[] }[] = [
+const v2 = d.vaultVersion === 2;
+const jobs: { name: string; addr: string; args: { type: string; value: unknown }[] }[] = v2 ? [
+  { name: "VirarShareFactory", addr: C.VirarShareFactory, args: [] },
+  { name: "VirarVaultV2", addr: C.VirarVault, args: [a(d.deployer), a(C.VirarStrategyRegistry), a(C.VirarSignalOracle), a(C.VirarFeeModule), a(C.VirarShareFactory)] },
+  { name: "VirarRebalancer", addr: C.VirarRebalancer, args: [a(d.deployer), a(C.VirarStrategyRegistry), a(C.VirarSignalOracle), a(C.VirarVault)] },
+  { name: "VirarYieldAdapter", addr: C.VirarYieldAdapter, args: [a(d.deployer), a(C.VirarVault), a(cfg.aave.pool), a(d.keeper)] },
+  { name: "VirarSwitcher", addr: C.VirarSwitcher, args: [a(d.deployer), a(C.VirarVault)] },
+  { name: "VirarSwitchReceiver", addr: d.switcher.receiverImpl, args: [a(C.VirarVault)] },
+  ...d.strategies.map((s: any) => ({ name: "VirarShareV2", addr: s.share,
+    args: [{ type: "string", value: cfg.strategies[s.id].name }, { type: "string", value: cfg.strategies[s.id].symbol }, { type: "uint256", value: BigInt(s.id) }, a(C.VirarVault)] })),
+] : [
   { name: "VirarStrategyRegistry", addr: C.VirarStrategyRegistry, args: [a(d.deployer), a(T.USDC), a(T.WETH), a(T.cbBTC)] },
   { name: "VirarSignalOracle", addr: C.VirarSignalOracle, args: [a(d.deployer), a(C.VirarStrategyRegistry), a(d.keeper)] },
   { name: "VirarFeeModule", addr: C.VirarFeeModule, args: [a(d.deployer), a(d.admin)] },
@@ -38,7 +48,7 @@ const jobs: { name: string; addr: string; args: { type: string; value: unknown }
 
 function verify(name: string, addr: string, argsHex: Hex) {
   const v = ["--verifier", verifier];
-  return execFileSync("forge", ["verify-contract", "--chain", "base", ...v, "--watch", "--constructor-args", argsHex, addr, `src/${name === "VirarSwitchReceiver" ? "VirarSwitcher" : name}.sol:${name}`],
+  return execFileSync("forge", ["verify-contract", "--chain", "base", ...v, "--watch", "--constructor-args", argsHex, addr, `src/${({ VirarSwitchReceiver: "VirarSwitcher", VirarShareFactory: "VirarShareV2" } as Record<string, string>)[name] ?? name}.sol:${name}`],
     { cwd: CONTRACTS, env: process.env, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] });
 }
 
@@ -59,7 +69,7 @@ for (const j of jobs) {
   const args = encodeAbiParameters(j.args.map((x) => ({ type: x.type })), j.args.map((x) => x.value)) as Hex;
   // shares are created by the vault and the receiver implementation by the switcher (no suffix); top-level creations
   // carry the suffix
-  const attempts: Hex[] = j.name === "VirarShare" || j.name === "VirarSwitchReceiver" ? [args] : [args, (args + d.builderCodeSuffix.slice(2)) as Hex];
+  const attempts: Hex[] = ["VirarShare", "VirarShareV2", "VirarSwitchReceiver"].includes(j.name) ? [args] : [args, (args + d.builderCodeSuffix.slice(2)) as Hex];
   let ok = false;
   for (const at of attempts) {
     try {

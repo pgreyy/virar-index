@@ -3,7 +3,7 @@
 import { get, put } from "@vercel/blob";
 import { formatUnits } from "viem";
 import { STOCK_TOKENS } from "../../../../engine/src/addresses.js";
-import deployment from "../../../../deployments/base.json";
+import { deployment } from "@/lib/deployment";
 import { C, CBBTC, START_BLOCK, WETH, vaultAbi } from "../contracts";
 import { client } from "./rpc";
 

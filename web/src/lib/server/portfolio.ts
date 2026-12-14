@@ -3,7 +3,7 @@
 // vault events from LOGS_RPC_URL, the log-capable node the rebalance log uses.
 import { createPublicClient, formatUnits, getAddress, http, type Address } from "viem";
 import { base } from "viem/chains";
-import deployment from "../../../../deployments/base.json";
+import { deployment } from "@/lib/deployment";
 import { C, START_BLOCK, TOKEN_SYMBOL, USDC, erc20Abi, INDEX_NAMES, oracleAbi, vaultAbi, vaultEventsAbi } from "../contracts";
 import { client } from "./rpc";
 import { readSnapshots } from "./snapshots";

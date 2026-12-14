@@ -2,8 +2,8 @@
 // cached engine state (votes, R changes, partner scores, days held, distance to flip, switch log).
 import { formatUnits } from "viem";
 import { isSessionOpen, isUsMarketOpen } from "../../../../engine/src/session.js";
-import deployment from "../../../../deployments/base.json";
-import { AAVE_POOL, C, USDC, aaveAbi, adapterAbi, INDEX_NAMES, oracleAbi, registryAbi, vaultAbi } from "../contracts";
+import { deployment } from "@/lib/deployment";
+import { AAVE_POOL, C, USDC, VAULT_VERSION, aaveAbi, adapterAbi, INDEX_NAMES, oracleAbi, registryAbi, vaultAbi } from "../contracts";
 import type { IndexState, ProtocolState, Rival, SlotState } from "../types";
 import { engineState } from "./engine";
 import { client } from "./rpc";
@@ -135,6 +135,8 @@ export async function protocolState(): Promise<ProtocolState> {
     partnerScoreHistory: eng.partnerScoreHistory,
     indexes,
     vault: {
+      version: VAULT_VERSION,
+      address: C.VirarVault,
       totalTvl: e18(totalNav),
       globalCap: e18(globalCap),
       exitFeeBps: Number(exitFeeBps),
