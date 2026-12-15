@@ -6,6 +6,12 @@ export const oracleAbi = parseAbi([
   "function targets(uint256 id) view returns (uint256[] weights, uint8[] partners, bytes32 dataHash, uint64 updatedAt, uint64 version)",
   "function feedsLive(uint256 id) view returns (bool)",
   "function keeper() view returns (address)",
+  "function regime(uint256 id, uint256 slot) view returns (uint256 stockWeight, uint8 partner, uint256 partnerWeight, uint256 stockShareBps)",
+  "error NotKeeper()",
+  "error BadSum(uint256 sum)",
+  "error SlotCap(uint256 slot, uint256 weight, uint256 cap)",
+  "error PartnerLegsMismatch(uint8 numeraire, uint256 legs, uint256 assetWeight)",
+  "error FeedNotLive(address token)",
 ]);
 
 export const rebalancerAbi = parseAbi([
@@ -46,6 +52,8 @@ export const vaultAbi = parseAbi([
   "function queueLength(uint256 id) view returns (uint256)",
   "function queueHead(uint256 id) view returns (uint256)",
   "function request(uint256 id, uint256 index) view returns (Request)",
+  "function settle(uint256 id, uint256 maxCount) returns (uint256 done)",
+  "error NotInSession(uint256 id)",
   "event Harvested(address indexed token, uint256 amount)",
 ]);
 

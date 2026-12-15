@@ -71,7 +71,9 @@ async function main() {
       slots: r.final.map((x) => ({ pair: x.label, partner: x.partner, score: x.score, stockShare: x.share })),
       weights: weights.map(String), partners, partnerWeights: partnerWeights.map(String), dataHash, changed: !same };
     if (!live) entry.skipped = "feeds not live";
-    else if (same && Date.now() / 1000 - Number(updatedAt) < 2 * 86400) entry.skipped = "unchanged and fresh";
+    // repost unchanged targets once they are 20 hours old: a Friday post must still be younger than the
+    // rebalancer's maxTargetAge (4 days) at Monday's close, and an exit-scaled post (keeper/exits.ts) is replaced
+    else if (same && Date.now() / 1000 - Number(updatedAt) < 20 * 3600) entry.skipped = "unchanged and fresh";
     else if (flag("--dry-run")) entry.skipped = "dry run";
     else entry.tx = await send(C.VirarSignalOracle, encodeFunctionData({ abi: oracleAbi, functionName: "postTargets", args: [BigInt(d.id), weights, partners, partnerWeights, dataHash] }));
     console.log(`${s.key.padEnd(14)} ${s.variant} ${entry.slots.map((x: any) => `${x.pair} ${x.score > 0 ? "+" : ""}${x.score}`).join(", ")} -> ${entry.tx ?? entry.skipped}`);

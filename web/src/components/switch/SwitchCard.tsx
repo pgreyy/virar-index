@@ -18,6 +18,8 @@ import { plainError } from "@/components/deposit/DepositCard";
 import { C, EXPLORER, SWITCH_SLIPPAGE_BPS, VAULT_VERSION, erc20Abi, switcherAbi, vaultAbi } from "@/lib/contracts";
 import { usd } from "@/lib/format";
 import { builderSuffix } from "@/lib/wagmi";
+import { useQuery } from "@tanstack/react-query";
+import { switchStatus, type QueueStatus } from "@/lib/queueStatus";
 
 const ZERO = "0x0000000000000000000000000000000000000000" as Address;
 const SW = (C as Record<string, Address | undefined>).VirarSwitcher;
@@ -257,7 +259,8 @@ export function SwitchCard({ layout = "wide", defaultFrom }: { layout?: "wide" |
   );
 }
 
-/** Queued switches of `address` that are not finished yet, with a "Finish now" button once they can be processed. */
+/** Queued switches of `address` that are not finished yet. "Finish now" is enabled only when an eth_call simulation of
+ * process() passes; otherwise the row shows why (off-hours: when the US market opens, in Lagos time). */
 export function PendingSwitches({ address, canWrite }: { address: Address; canWrite: boolean }) {
   const { data: st } = useProtocolState();
   const pc = usePublicClient({ chainId: base.id });
@@ -272,11 +275,17 @@ export function PendingSwitches({ address, canWrite }: { address: Address; canWr
   const det = useReadContracts({
     contracts: list.flatMap((i) => [
       { address: SW!, abi: switcherAbi, functionName: "getSwitch", args: [i], chainId: base.id },
-      { address: SW!, abi: switcherAbi, functionName: "ready", args: [i], chainId: base.id },
     ]),
     query: { enabled: !!SW && list.length > 0, refetchInterval: 60_000 },
   });
-  const rows = list.map((id, k) => ({ id, s: det.data?.[2 * k]?.result as any, ready: det.data?.[2 * k + 1]?.result === true }))
+  const open = list.filter((_, k) => Number((det.data?.[k]?.result as any)?.status) === 1);
+  const sims = useQuery<Record<string, QueueStatus>>({
+    queryKey: ["switch-status", address, open.map(String).join(",")],
+    enabled: !!SW && !!pc && open.length > 0,
+    refetchInterval: 60_000,
+    queryFn: async () => Object.fromEntries(await Promise.all(open.map(async (i) => [String(i), await switchStatus(pc!, i, address)] as const))),
+  });
+  const rows = list.map((id, k) => ({ id, s: det.data?.[k]?.result as any, st: sims.data?.[String(id)] }))
     .filter((x) => x.s && Number(x.s.status) === 1);
   if (!SW || !rows.length) return null;
   const name = (i: number) => st?.indexes.find((x) => x.id === i)?.name ?? `Index ${i}`;
@@ -285,6 +294,8 @@ export function PendingSwitches({ address, canWrite }: { address: Address; canWr
     if (!pc) return;
     setBusy(String(id)); setToast(null);
     try {
+      const now = await switchStatus(pc, id, address);
+      if (!now.ready) { setToast({ ok: false, text: `Not finished: ${now.reason ?? "it cannot finish yet"}` }); sims.refetch(); return; }
       const hash = await writeContractAsync({ address: SW, abi: switcherAbi, functionName: "process", args: [id], dataSuffix: builderSuffix, chainId: base.id });
       const rc = await pc.waitForTransactionReceipt({ hash });
       if (rc.status !== "success") throw new Error("Transaction reverted");
@@ -292,18 +303,19 @@ export function PendingSwitches({ address, canWrite }: { address: Address; canWr
       ids.refetch(); det.refetch();
     } catch (e) {
       setToast({ ok: false, text: `Finish failed: ${plainError(e)}` });
-    } finally { setBusy(null); }
+    } finally { setBusy(null); sims.refetch(); }
   };
 
   return (
     <div className="space-y-2">
-      {rows.map(({ id, s, ready }) => (
+      {rows.map(({ id, s, st: q }) => (
         <div key={String(id)} className="flex flex-wrap items-center justify-between gap-3 border-b border-line-subtle py-2 last:border-0">
           <span>Switch · {name(Number(s.fromId))} → {name(Number(s.toId))} · {Number(formatUnits(s.shares, 18)).toFixed(4)} shares</span>
           <span className="flex items-center gap-3 text-ink2">
-            {ready ? "ready; the keeper finishes it on its next run" : "waiting for the next price round"}
-            {ready && canWrite && (
-              <Button variant="outline" size="sm" disabled={!!busy} onClick={() => processNow(id)}>{busy === String(id) ? "Finishing…" : "Finish now"}</Button>
+            <span>{!q ? "checking…" : q.ready ? "ready; the keeper finishes it on its next run" : q.reason}</span>
+            {canWrite && (
+              <Button variant="outline" size="sm" disabled={!!busy || !q?.ready} title={q && !q.ready ? q.reason ?? undefined : undefined}
+                onClick={() => processNow(id)}>{busy === String(id) ? "Finishing…" : "Finish now"}</Button>
             )}
           </span>
         </div>

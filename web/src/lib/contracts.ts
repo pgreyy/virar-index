@@ -24,6 +24,7 @@ export const vaultAbi = parseAbi([
   "function globalCap() view returns (uint256)",
   "function totalNav() view returns (uint256)",
   "function availableUsdc() view returns (uint256)",
+  "function paused() view returns (bool)",
   "function usdcBook(uint256 id) view returns (int256)",
   "function exitFeeBps() view returns (uint16)",
   "function offHoursFeeBps() view returns (uint16)",

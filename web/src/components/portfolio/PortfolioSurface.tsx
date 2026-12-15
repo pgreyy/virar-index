@@ -217,7 +217,7 @@ export function PortfolioSurface() {
                 <div key={`${r.id}-${r.index}`} className="flex flex-wrap items-center justify-between gap-3 border-b border-line-subtle py-2 last:border-0">
                   <span>{r.kind} · {r.name} · {r.unit === "USDC" ? usd(r.amount) : `${r.amount.toFixed(4)} shares`}</span>
                   <span className="flex items-center gap-3 text-ink2">
-                    since <LocalDateTime unixS={r.time} /> · {r.ready ? "ready to settle" : "waiting for the next price round"}
+                    since <LocalDateTime unixS={r.time} /> · {r.ready ? "ready to settle" : (r.reason ?? "waiting for the next price round")}
                     {r.ready && canWrite && (
                       <TxButton variant="outline" size="sm" status={statusOf(`settle-${r.id}`)} disabled={!!busy}
                         onClick={() => write("Settle", "settle", [BigInt(r.id), 20n], `settle-${r.id}`)}>Settle</TxButton>

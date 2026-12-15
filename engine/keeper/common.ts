@@ -20,6 +20,11 @@ export const rpc = process.env.RPC_URL || process.env.BASE_RPC_URL || "https://m
 export const pub = createPublicClient({ chain: base, transport: http(rpc, { retryCount: 3, timeout: Number(process.env.RPC_TIMEOUT_MS ?? 60_000) }) });
 
 export function keeperWallet() {
+  // fork tests only: send as the keeper through an unlocked (impersonated) account of a local node
+  if (process.env.KEEPER_IMPERSONATE === "1") {
+    if (!/^https?:\/\/(127\.0\.0\.1|localhost)[:/]/.test(rpc)) throw new Error("KEEPER_IMPERSONATE only works against a local fork");
+    return createWalletClient({ chain: base, transport: http(rpc), account: getAddress(deployment.keeper) });
+  }
   const k = process.env.KEEPER_PRIVATE_KEY;
   if (!k) throw new Error("KEEPER_PRIVATE_KEY missing");
   const account = privateKeyToAccount(k as Hex);

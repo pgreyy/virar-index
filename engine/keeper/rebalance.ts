@@ -3,7 +3,10 @@
 // and recipient, simulates execute(), then sends it with the Builder Code suffix. If the buys need more idle USDC than
 // the vault holds, the shortfall is first unparked from Aave. Every run starts by unparking enough USDC to cover all
 // queued redemptions plus the liquid buffer. Then every VirarSwitcher switch that has reached its queue head is
-// processed (keeper/switches.ts). After each run, the yield step (keeper/yield.ts) parks
+// processed (keeper/switches.ts). In US hours, the exit step (keeper/exits.ts) first scales the targets of any index
+// whose queued redemptions need more USDC than its book holds, the rebalance raises that USDC, and then every index
+// queue is settled and the switches are processed again. An index with stale targets is left out of the batch
+// instead of blocking the others. After each run, the yield step (keeper/yield.ts) parks
 // idle USDC above the liquid buffer and harvests interest once a day.
 //   npx tsx keeper/rebalance.ts [--dry-run]
 import { encodeFunctionData, formatUnits, type Address, type Hex } from "viem";
@@ -13,6 +16,7 @@ import { oracleAbi, rebalancerAbi, registryAbi, vaultAbi } from "../src/virarAbi
 import { C, deployment, flag, keeperWallet, pub, send } from "./common.js";
 import { ensureIdleUsdc, pendingRedemptions, reserveForRedemptions, yieldStep } from "./yield.js";
 import { processSwitches } from "./switches.js";
+import { exitShare, exitTargets, settleQueues } from "./exits.js";
 
 const USDC = TOKENS.USDC as Address;
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
@@ -68,26 +72,51 @@ async function route(tokenIn: Address, decIn: number, tokenOut: Address, decOut:
 }
 
 async function main() {
-  await reserveForRedemptions(flag("--dry-run"));
-  await processSwitches(flag("--dry-run"));
+  const dry = flag("--dry-run");
+  await reserveForRedemptions(dry);
+  await processSwitches(dry);
   const window = await pub.readContract({ address: C.VirarRebalancer, abi: rebalancerAbi, functionName: "tradingWindow" });
-  if (window === 0 && !isUsMarketOpen() && !flag("--dry-run")) { console.log("trading window is US session and the US market is closed; nothing to do"); return; }
-  await rebalance();
-  await yieldStep(flag("--dry-run"));
+  if (window === 0 && !isUsMarketOpen() && !dry) { console.log("trading window is US session and the US market is closed; nothing to do"); return; }
+  const p: any = await pub.readContract({ address: C.VirarRebalancer, abi: rebalancerAbi, functionName: "params" });
+  const skip = await exitTargets(dry, BigInt(p.maxTargetAge));
+  // a failed rebalance must not stop the queues from settling: report it, settle and process, then fail the run
+  let failed: unknown = null;
+  try { await rebalance(p, skip); } catch (e) { failed = e; console.error(`rebalance failed: ${errText(e)}`); }
+  await reserveForRedemptions(dry);
+  await settleQueues(dry, dry ? deployment.keeper : keeperWallet().account.address);
+  await processSwitches(dry);
+  await yieldStep(dry);
+  if (failed) throw failed;
 }
 
-async function rebalance() {
+const errText = (e: any) => {
+  const named = e?.walk?.((x: any) => x?.data?.errorName)?.data;
+  return named ? `reverted: ${named.errorName}(${(named.args ?? []).join(", ")})` : (e?.shortMessage ?? e?.message ?? String(e));
+};
+
+async function rebalance(p: any, skip: Set<bigint>) {
   const ids: bigint[] = [];
+  let exits = false;
+  const now = BigInt(Math.floor(Date.now() / 1000));
+  // targets must stay younger than maxTargetAge until execute lands; 15 minutes of margin
+  const maxAge = BigInt(p.maxTargetAge) - 900n;
   for (const s of deployment.strategies) {
-    const [w] = (await pub.readContract({ address: C.VirarSignalOracle, abi: oracleAbi, functionName: "targets", args: [BigInt(s.id)] })) as any;
-    const live = await pub.readContract({ address: C.VirarSignalOracle, abi: oracleAbi, functionName: "feedsLive", args: [BigInt(s.id)] });
-    if (w.length && live) ids.push(BigInt(s.id));
+    const id = BigInt(s.id);
+    if (skip.has(id)) continue;
+    const [w, , dataHash, updatedAt] = (await pub.readContract({ address: C.VirarSignalOracle, abi: oracleAbi, functionName: "targets", args: [id] })) as any;
+    const live = await pub.readContract({ address: C.VirarSignalOracle, abi: oracleAbi, functionName: "feedsLive", args: [id] });
+    if (!w.length || !live) continue;
+    if (now - BigInt(updatedAt) > maxAge) { console.log(`${s.key}: targets from ${new Date(Number(updatedAt) * 1000).toISOString()} are stale; left out of this batch`); continue; }
+    if (exitShare(dataHash) !== null) exits = true;
+    ids.push(id);
   }
-  if (!ids.length) { console.log("no strategy with targets and live feeds"); return; }
-  const p: any = await pub.readContract({ address: C.VirarRebalancer, abi: rebalancerAbi, functionName: "params" });
+  if (!ids.length) { console.log("no strategy with fresh targets and live feeds"); return; }
   const [tokens, net] = await pub.readContract({ address: C.VirarRebalancer, abi: rebalancerAbi, functionName: "preview", args: [ids] });
   const chunkUsd = Number(formatUnits(p.maxChunkUsd, 18)) * 0.95;
-  const minTradeUsd = Number(formatUnits(p.dustUsd, 18)); // smaller nets are left; the contract accepts them as dust
+  // smaller nets are left; the contract accepts them as dust. With a queued exit in the batch, sales down to $0.10 are
+  // made, so the leaving holders are paid the value of small positions instead of it staying behind as dust.
+  const minTradeUsd = Number(formatUnits(p.dustUsd, 18));
+  const minSellUsd = exits ? 0.1 : minTradeUsd;
 
   const sells: any[] = [], buys: any[] = [];
   for (let j = 0; j < tokens.length; j++) {
@@ -97,14 +126,15 @@ async function rebalance() {
     const dec = (await pub.readContract({ address: C.VirarStrategyRegistry, abi: registryAbi, functionName: "asset", args: [tok] })).decimals;
     const units = net[j] < 0n ? -net[j] : net[j];
     const usd = Number(formatUnits(units, dec)) * price;
-    if (usd < minTradeUsd) continue;
+    if (usd < (net[j] < 0n ? minSellUsd : minTradeUsd)) continue;
     const pieces = Math.ceil(usd / chunkUsd);
     for (let k = 0; k < pieces; k++) {
       const part = k < pieces - 1 ? units / BigInt(pieces) : units - (units / BigInt(pieces)) * BigInt(pieces - 1);
       (net[j] < 0n ? sells : buys).push({ tok, dec, price, part });
     }
   }
-  if (!sells.length && !buys.length) { console.log("books already at target (within dust)"); return; }
+  // with exit targets the books must be rewritten even when no trade is needed (the batch nets out)
+  if (!sells.length && !buys.length && !exits) { console.log("books already at target (within dust)"); return; }
 
   const swaps: any[] = [];
   for (const s of sells) {
@@ -137,7 +167,6 @@ async function rebalance() {
 }
 
 main().catch((e) => {
-  const named = e.walk?.((x: any) => x?.data?.errorName)?.data;
-  console.error(named ? `reverted: ${named.errorName}(${(named.args ?? []).join(", ")})` : (e.shortMessage ?? e.message));
+  console.error(errText(e));
   process.exit(1);
 });

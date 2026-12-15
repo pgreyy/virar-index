@@ -4,7 +4,8 @@
 import { createPublicClient, formatUnits, getAddress, http, type Address } from "viem";
 import { base } from "viem/chains";
 import { deployment } from "@/lib/deployment";
-import { C, START_BLOCK, TOKEN_SYMBOL, USDC, erc20Abi, INDEX_NAMES, oracleAbi, vaultAbi, vaultEventsAbi } from "../contracts";
+import { C, START_BLOCK, TOKEN_SYMBOL, USDC, erc20Abi, INDEX_NAMES, vaultAbi, vaultEventsAbi } from "../contracts";
+import { requestStatus } from "../queueStatus";
 import { client } from "./rpc";
 import { readSnapshots } from "./snapshots";
 
@@ -30,7 +31,7 @@ export type Portfolio = {
     spark: { date: string; nav: number }[];
   }[];
   lookThrough: { asset: string; usd: number }[];
-  pending: { id: number; name: string; index: number; kind: "Deposit" | "Redeem"; amount: number; unit: "USDC" | "shares"; time: number; ready: boolean }[];
+  pending: { id: number; name: string; index: number; kind: "Deposit" | "Redeem"; amount: number; unit: "USDC" | "shares"; time: number; ready: boolean; reason: string | null }[];
   activity: { kind: string; id: number | null; name: string | null; time: number; block: number; tx: string; usdc: number | null; shares: number | null; fee: number | null }[];
 };
 
@@ -127,11 +128,12 @@ export async function portfolio(addrIn: string): Promise<Portfolio> {
     for (let i = qh; i < ql; i++) {
       const r = await pc.readContract({ address: C.VirarVault, abi: vaultAbi, functionName: "request", args: [bid, i] });
       if (r.receiver.toLowerCase() !== lower) continue;
-      const ready = await pc.readContract({ address: C.VirarSignalOracle, abi: oracleAbi, functionName: "feedsUpdatedAfter", args: [bid, r.time] });
+      // ready only when an eth_call of settle() reaches this request; otherwise the real reason
+      const { ready, reason } = await requestStatus(pc, bid, i, qh, address as Address);
       const isDep = r.kind === 0;
       const amount = isDep ? u6(r.amount) : e18(r.amount);
       if (isDep) pendingDeposits += amount; else escrow.set(id, (escrow.get(id) ?? 0) + amount);
-      pending.push({ id, name: nameOf(id), index: Number(i), kind: isDep ? "Deposit" : "Redeem", amount, unit: isDep ? "USDC" : "shares", time: Number(r.time), ready });
+      pending.push({ id, name: nameOf(id), index: Number(i), kind: isDep ? "Deposit" : "Redeem", amount, unit: isDep ? "USDC" : "shares", time: Number(r.time), ready, reason });
     }
   }
   const claimable = u6(await pc.readContract({ address: C.VirarVault, abi: vaultAbi, functionName: "claimable", args: [address] }));
