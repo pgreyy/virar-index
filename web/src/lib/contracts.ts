@@ -47,6 +47,7 @@ export const vaultAbi = parseAbi([
   "function switchIndex(uint256 fromId, uint256 toId, uint256 shares, uint256 minSharesOut) returns (uint256 sharesOut)",
   "function switchFeeBps() view returns (uint16)",
   "function cancelRequest(uint256 id, uint256 index) returns (uint256 amount)",
+  "function requestOwner(uint256 id, uint256 index) view returns (address owner, bool cancelled)",
   "error NotAuthorized()",
   "error SameIndex()",
   "error Slippage(uint256 out, uint256 min)",

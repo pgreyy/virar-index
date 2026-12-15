@@ -65,11 +65,11 @@ export function PortfolioSurface() {
     },
   });
 
-  const write = async (label: string, functionName: "settle" | "claim", args: readonly unknown[], key: string) => {
+  const write = async (label: string, functionName: "settle" | "claim" | "cancelRequest", args: readonly unknown[], key: string, vault: `0x${string}` = C.VirarVault) => {
     if (!pc || !connected) return;
     setBusy(label); setToast(null);
     try {
-      const call = { address: C.VirarVault, abi: vaultAbi, functionName, args } as any;
+      const call = { address: vault, abi: vaultAbi, functionName, args } as any;
       await pc.simulateContract({ ...call, account: connected, dataSuffix: builderSuffix });
       setTx({ key, status: "confirm" });
       const hash: Hex = await writeContractAsync({ ...call, dataSuffix: builderSuffix, chainId: base.id });
@@ -217,18 +217,28 @@ export function PortfolioSurface() {
                 <PendingSwitches address={address as `0x${string}`} canWrite={canWrite} label="v1"
                   switcher={deploymentV1.contracts.VirarSwitcher as `0x${string}`} vault={deploymentV1.contracts.VirarVault as `0x${string}`} />
               )}
-              {p.pending.length ? p.pending.map((r) => (
-                <div key={`${r.id}-${r.index}`} className="flex flex-wrap items-center justify-between gap-3 border-b border-line-subtle py-2 last:border-0">
-                  <span>{r.kind} · {r.name} · {r.unit === "USDC" ? usd(r.amount) : `${r.amount.toFixed(4)} shares`}</span>
-                  <span className="flex items-center gap-3 text-ink2">
-                    since <LocalDateTime unixS={r.time} /> · {r.ready ? "ready to settle" : (r.reason ?? "waiting for the next price round")}
-                    {r.ready && canWrite && (
-                      <TxButton variant="outline" size="sm" status={statusOf(`settle-${r.id}`)} disabled={!!busy}
-                        onClick={() => write("Settle", "settle", [BigInt(r.id), 20n], `settle-${r.id}`)}>Settle</TxButton>
-                    )}
-                  </span>
-                </div>
-              )) : <p className="text-muted">No pending requests.</p>}
+              {p.pending.length ? p.pending.map((r) => {
+                const k = `${r.version}-${r.id}-${r.index}`;
+                return (
+                  <div key={k} className="flex flex-wrap items-center justify-between gap-3 border-b border-line-subtle py-2 last:border-0">
+                    <span>
+                      {r.kind === "Deposit" ? "Queued deposit" : "Queued redemption"} · {r.name}{VAULT_VERSION === 2 ? ` (v${r.version})` : ""} ·{" "}
+                      {r.unit === "USDC" ? usd(r.amount) : `${r.amount < 0.01 ? r.amount.toPrecision(3) : r.amount.toFixed(4)} shares`}
+                    </span>
+                    <span className="flex flex-wrap items-center gap-3 text-ink2">
+                      since <LocalDateTime unixS={r.time} /> · {r.ready ? "ready to settle now" : (r.reason ?? "waiting for the next price round")}
+                      {r.ready && canWrite && (
+                        <TxButton variant="outline" size="sm" status={statusOf(`settle-${k}`)} disabled={!!busy}
+                          onClick={() => write("Settle", "settle", [BigInt(r.id), BigInt(r.index - r.head + 1)], `settle-${k}`, r.vault)}>Settle</TxButton>
+                      )}
+                      {r.cancellable && canWrite && (
+                        <TxButton variant="outline" size="sm" status={statusOf(`cancel-${k}`)} disabled={!!busy}
+                          onClick={() => write("Cancel", "cancelRequest", [BigInt(r.id), BigInt(r.index)], `cancel-${k}`, r.vault)}>Cancel</TxButton>
+                      )}
+                    </span>
+                  </div>
+                );
+              }) : <p className="text-muted">No pending requests.</p>}
               <div className="flex items-center justify-between gap-3 pt-2">
                 <span>Settled and ready to claim: <strong>{usd(s.claimable)}</strong></span>
                 {!readOnly && (

@@ -3,7 +3,7 @@
 // vault events from LOGS_RPC_URL, the log-capable node the rebalance log uses.
 import { createPublicClient, formatUnits, getAddress, http, type Address } from "viem";
 import { base } from "viem/chains";
-import { deployment } from "@/lib/deployment";
+import { VAULT_VERSION, deployment, deploymentV1 } from "@/lib/deployment";
 import { C, START_BLOCK, TOKEN_SYMBOL, USDC, erc20Abi, INDEX_NAMES, vaultAbi, vaultEventsAbi } from "../contracts";
 import { requestStatus } from "../queueStatus";
 import { client } from "./rpc";
@@ -31,7 +31,7 @@ export type Portfolio = {
     spark: { date: string; nav: number }[];
   }[];
   lookThrough: { asset: string; usd: number }[];
-  pending: { id: number; name: string; index: number; kind: "Deposit" | "Redeem"; amount: number; unit: "USDC" | "shares"; time: number; ready: boolean; reason: string | null }[];
+  pending: { id: number; name: string; index: number; kind: "Deposit" | "Redeem"; amount: number; unit: "USDC" | "shares"; time: number; ready: boolean; reason: string | null; vault: Address; version: 1 | 2; head: number; cancellable: boolean }[];
   activity: { kind: string; id: number | null; name: string | null; time: number; block: number; tx: string; usdc: number | null; shares: number | null; fee: number | null }[];
 };
 
@@ -119,21 +119,32 @@ export async function portfolio(addrIn: string): Promise<Portfolio> {
   const pending: Portfolio["pending"] = [];
   const escrow = new Map<number, number>();
   let pendingDeposits = 0;
-  for (const id of ids) {
-    const bid = BigInt(id);
-    const [qh, ql] = await Promise.all([
-      pc.readContract({ address: C.VirarVault, abi: vaultAbi, functionName: "queueHead", args: [bid] }),
-      pc.readContract({ address: C.VirarVault, abi: vaultAbi, functionName: "queueLength", args: [bid] }),
-    ]);
-    for (let i = qh; i < ql; i++) {
-      const r = await pc.readContract({ address: C.VirarVault, abi: vaultAbi, functionName: "request", args: [bid, i] });
-      if (r.receiver.toLowerCase() !== lower) continue;
-      // ready only when an eth_call of settle() reaches this request; otherwise the real reason
-      const { ready, reason } = await requestStatus(pc, bid, i, qh, address as Address);
-      const isDep = r.kind === 0;
-      const amount = isDep ? u6(r.amount) : e18(r.amount);
-      if (isDep) pendingDeposits += amount; else escrow.set(id, (escrow.get(id) ?? 0) + amount);
-      pending.push({ id, name: nameOf(id), index: Number(i), kind: isDep ? "Deposit" : "Redeem", amount, unit: isDep ? "USDC" : "shares", time: Number(r.time), ready, reason });
+  // the active vault, plus vault v1 (legacy) while v2 is live: its queued redemptions (for example the first step of
+  // "Move to v2" outside US hours) belong on this list too
+  const vaults: { vault: Address; version: 1 | 2 }[] = [{ vault: C.VirarVault as Address, version: VAULT_VERSION }];
+  if (VAULT_VERSION === 2) vaults.push({ vault: deploymentV1.contracts.VirarVault as Address, version: 1 });
+  for (const { vault, version } of vaults) {
+    const active = vault === C.VirarVault;
+    for (const id of ids) {
+      const bid = BigInt(id);
+      const [qh, ql] = await Promise.all([
+        pc.readContract({ address: vault, abi: vaultAbi, functionName: "queueHead", args: [bid] }),
+        pc.readContract({ address: vault, abi: vaultAbi, functionName: "queueLength", args: [bid] }),
+      ]);
+      for (let i = qh; i < ql; i++) {
+        const r = await pc.readContract({ address: vault, abi: vaultAbi, functionName: "request", args: [bid, i] });
+        // v2 records the owner (who can cancel) apart from the receiver; cancelled entries stay in the queue at 0
+        let owner = r.receiver, cancelled = false;
+        if (version === 2) [owner, cancelled] = await pc.readContract({ address: vault, abi: vaultAbi, functionName: "requestOwner", args: [bid, i] });
+        if (cancelled || (r.receiver.toLowerCase() !== lower && owner.toLowerCase() !== lower)) continue;
+        // ready only when an eth_call of settle() reaches this request; otherwise the real reason
+        const { ready, reason } = await requestStatus(pc, bid, i, qh, address as Address, new Date(), vault);
+        const isDep = r.kind === 0;
+        const amount = isDep ? u6(r.amount) : e18(r.amount);
+        if (active) { if (isDep) pendingDeposits += amount; else escrow.set(id, (escrow.get(id) ?? 0) + amount); }
+        pending.push({ id, name: nameOf(id), index: Number(i), kind: isDep ? "Deposit" : "Redeem", amount, unit: isDep ? "USDC" : "shares",
+          time: Number(r.time), ready, reason, vault, version, head: Number(qh), cancellable: version === 2 && owner.toLowerCase() === lower });
+      }
     }
   }
   const claimable = u6(await pc.readContract({ address: C.VirarVault, abi: vaultAbi, functionName: "claimable", args: [address] }));
