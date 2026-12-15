@@ -6,8 +6,9 @@ import { deployment } from "@/lib/deployment";
 import { builderSuffix } from "../builder";
 import { C, INDEX_NAMES, SWITCH_SLIPPAGE_BPS, USDC, VAULT_VERSION, deploymentV1, erc20Abi, switcherAbi, vaultAbi } from "../contracts";
 import { client } from "./rpc";
+import { nextOpenLagos } from "../queueStatus";
 
-export type TxAction = "deposit" | "redeem" | "requestRedeem" | "claim" | "switch" | "migrate";
+export type TxAction = "deposit" | "redeem" | "requestRedeem" | "claim" | "switch" | "migrate" | "migrateClaim";
 export type TxStep = { to: Address; data: Hex; value: "0"; description: string };
 export type TxPlan = {
   chainId: 8453;
@@ -36,7 +37,7 @@ const withSuffix = (data: Hex) => concatHex([data, builderSuffix]);
 const step = (to: Address, data: Hex, description: string): TxStep => ({ to, data: withSuffix(data), value: "0", description });
 
 export async function planTx(q: { action?: string | null; index?: string | null; to?: string | null; amount?: string | null; address?: string | null; mode?: string | null }): Promise<TxPlan> {
-  const actions: TxAction[] = ["deposit", "redeem", "requestRedeem", "claim", "switch", "migrate"];
+  const actions: TxAction[] = ["deposit", "redeem", "requestRedeem", "claim", "switch", "migrate", "migrateClaim"];
   const action = q.action as TxAction;
   if (!actions.includes(action)) throw new TxError("BAD_INPUT", `action must be one of ${actions.join(", ")}`);
   if (!q.address || !isAddress(q.address)) throw new TxError("BAD_INPUT", "address must be a 0x address");
@@ -44,6 +45,7 @@ export async function planTx(q: { action?: string | null; index?: string | null;
   const pc = client();
 
   if (action === "migrate") return planMigrate(address, q.index);
+  if (action === "migrateClaim") return planMigrateClaim(address, q.index);
 
   if (action === "claim") {
     const claimable = await pc.readContract({ address: C.VirarVault, abi: vaultAbi, functionName: "claimable", args: [address] });
@@ -311,7 +313,7 @@ async function planMigrate(address: Address, indexQ?: string | null): Promise<Tx
   if (!instant[0]) {
     return {
       chainId: 8453, action: "migrate", address, index: { id, name }, mode: "queued",
-      summary: `Step 1 of 2 to move ${name} to the new vault: queue a free redemption of your ${fmt(e18(shares), 4)} v1 shares (about ${usd(gross)}). After it settles, claim the USDC and deposit it into ${name} in the new vault (action=deposit).`,
+      summary: `Step 1 of 2: your v1 shares are queued and redeem at the next round (after ${nextOpenLagos()} Lagos). Come back to Portfolio to claim and deposit into v2. (${name}: ${fmt(e18(shares), 4)} v1 shares, about ${usd(gross)}; agents: action=migrateClaim&index=${id} once it settles.)`,
       details: { shares: e18(shares), estUsdc: gross, feeBps: 0 },
       notice: NOTICE, warnings: [],
       steps: [step(v1, encodeFunctionData({ abi: vaultAbi, functionName: "requestRedeem", args: [BigInt(id), shares, address] }), `Queue a free redemption of ${fmt(e18(shares), 4)} ${name} shares from vault v1`)],
@@ -324,6 +326,44 @@ async function planMigrate(address: Address, indexQ?: string | null): Promise<Tx
     chainId: 8453, action: "migrate", address, index: { id, name }, mode: "instant",
     summary: `Move ${name} to the new vault: redeem ${fmt(e18(shares), 4)} v1 shares (about ${usd(gross)}, ${usd(gross - u6(out))} v1 exit fee) and deposit ${usd(u6(out))} USDC into ${name} in vault v2.`,
     details: { shares: e18(shares), grossUsdc: gross, estUsdc: u6(out) },
+    notice: NOTICE, warnings: [], steps,
+  };
+}
+
+/** Step 2 of an off-hours move: claim the settled v1 USDC and put all of it into `index` in v2 (instant deposit when
+ * v2 is open, otherwise a free queued deposit), as one list of calls the app sends as one batch where it can. */
+async function planMigrateClaim(address: Address, indexQ?: string | null): Promise<TxPlan> {
+  if (VAULT_VERSION !== 2) throw new TxError("UNAVAILABLE", "Migration opens when vault v2 goes live.", 503);
+  const id = indexId(indexQ, "index");
+  const bid = BigInt(id);
+  const name = indexName(id);
+  const pc = client();
+  const v1 = deploymentV1.contracts.VirarVault as Address;
+  const amount = await pc.readContract({ address: v1, abi: vaultAbi, functionName: "claimable", args: [address] });
+  if (amount === 0n) throw new TxError("NOTHING_TO_CLAIM", "Nothing to claim in vault v1 yet: a queued v1 redemption settles at the next price round.");
+  const [instant, navRaw, capRaw, globalRaw, totalRaw, allowance] = await Promise.all([
+    pc.readContract({ address: C.VirarVault, abi: vaultAbi, functionName: "instantStatus", args: [bid] }),
+    pc.readContract({ address: C.VirarVault, abi: vaultAbi, functionName: "nav", args: [bid] }),
+    pc.readContract({ address: C.VirarVault, abi: vaultAbi, functionName: "tvlCap", args: [bid] }),
+    pc.readContract({ address: C.VirarVault, abi: vaultAbi, functionName: "globalCap" }),
+    pc.readContract({ address: C.VirarVault, abi: vaultAbi, functionName: "totalNav" }),
+    pc.readContract({ address: USDC, abi: erc20Abi, functionName: "allowance", args: [address, C.VirarVault] }),
+  ]);
+  const amt = u6(amount);
+  const capLeft = Math.max(0, Math.min(e18(capRaw) - e18(navRaw), e18(globalRaw) - e18(totalRaw)));
+  if (amt > capLeft) throw new TxError("CAP_REACHED", `Cap reached: ${name} in v2 can take ${usd(capLeft)} more.`);
+  const [open, offBpsRaw] = instant;
+  const feeBps = open ? Number(offBpsRaw) : 0;
+  const steps: TxStep[] = [step(v1, encodeFunctionData({ abi: vaultAbi, functionName: "claim", args: [] }), `Claim ${usd(amt)} USDC from vault v1`)];
+  if (allowance < amount) steps.push(step(USDC, encodeFunctionData({ abi: erc20Abi, functionName: "approve", args: [C.VirarVault, amount] }), `Approve ${usd(amt)} USDC for vault v2`));
+  steps.push(open
+    ? step(C.VirarVault, encodeFunctionData({ abi: vaultAbi, functionName: "deposit", args: [bid, amount, address] }), `Deposit ${usd(amt)} USDC into ${name} in vault v2`)
+    : step(C.VirarVault, encodeFunctionData({ abi: vaultAbi, functionName: "requestDeposit", args: [bid, amount, address] }), `Queue a free deposit of ${usd(amt)} USDC into ${name} in vault v2`));
+  return {
+    chainId: 8453, action: "migrateClaim", address, index: { id, name }, mode: open ? "instant" : "queued",
+    summary: `Step 2 of 2: claim ${usd(amt)} USDC from vault v1 and ${open ? "deposit it" : "queue a free deposit"} into ${name} in vault v2.` +
+      (open ? (feeBps ? ` Off-hours fee ${feeBps} bps.` : "") : ` It settles at the next price round (after ${nextOpenLagos()} Lagos).`),
+    details: { amountUsdc: amt, feeBps, capLeftAfter: capLeft - amt },
     notice: NOTICE, warnings: [], steps,
   };
 }

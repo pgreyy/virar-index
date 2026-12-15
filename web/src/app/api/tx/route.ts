@@ -1,5 +1,6 @@
-// GET /api/tx?action=deposit|redeem|requestRedeem|claim|switch|migrate&index=<id>&amount=<usdc>&address=<0x>[&mode=instant|queued]
-// (switch also takes to=<id>; it is free and queued unless mode=instant; migrate moves a v1 position to vault v2)
+// GET /api/tx?action=deposit|redeem|requestRedeem|claim|switch|migrate|migrateClaim&index=<id>&amount=<usdc>&address=<0x>[&mode=instant|queued]
+// (switch also takes to=<id>; it is free and queued unless mode=instant; migrate moves a v1 position to vault v2;
+// off-hours it only queues the v1 redemption, and migrateClaim then claims the settled v1 USDC into index in v2)
 // Prepared calls for agents and wallets. Nothing is signed or sent here. See lib/server/tx.ts.
 import { NextResponse, type NextRequest } from "next/server";
 import { TxError, planTx } from "@/lib/server/tx";

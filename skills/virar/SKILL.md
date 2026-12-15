@@ -61,7 +61,7 @@ From `/api/state`, take the slot in the Flagship (or the index the user names): 
 4. Confirm, submit, report. For queued redemptions, remind the user to claim later (`action=claim`).
 
 ### Vault version
-`GET /api/state` → `vault.version` (1 or 2) and `vault.address` say which vault is live; `/api/tx` always prepares calls for that vault, so never hard-code addresses. With vault v2, `mode=instant` on `switch` is a native switch inside the vault: one call, no approval, only the switch fee (0.05% by default, shown in `details.feeBps`). Vault v2 is live (since 15 Dec 2026). If the user still holds v1 shares, offer `action=migrate&index=<id>`.
+`GET /api/state` → `vault.version` (1 or 2) and `vault.address` say which vault is live; `/api/tx` always prepares calls for that vault, so never hard-code addresses. With vault v2, `mode=instant` on `switch` is a native switch inside the vault: one call, no approval, only the switch fee (0.05% by default, shown in `details.feeBps`). Vault v2 is live (since 15 Dec 2026). If the user still holds v1 shares, offer `action=migrate&index=<id>`. Outside US hours that only queues the v1 redemption (step 1 of 2); after it settles, `action=migrateClaim&index=<id>` claims the v1 USDC and deposits it into that index in v2 (step 2).
 
 ### "Switch $X from Defensive to Flagship"
 1. `GET /api/tx?action=switch&index=3&to=0&amount=<X>&address=<addr>` (use `amount=max` for "all of it"). Free by default; add `mode=instant` only if the user asks for an instant switch.
