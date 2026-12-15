@@ -1,6 +1,6 @@
-# Vault v2: native index switch (built and tested, not deployed)
+# Vault v2: native index switch (live since 15 Dec 2026)
 
-Vault v1 ([VirarVault.sol](../contracts/src/VirarVault.sol), live at `0x7573D193B34189F002fa85D41e0Fdf6e191e7764`) cannot be upgraded. Vault v2 ([VirarVaultV2.sol](../contracts/src/VirarVaultV2.sol)) is a new contract with the same accounting and the v1 invariants I1 to I14 ([paper §11](TECHNICAL_PAPER.md#11-onchain-invariants)), plus:
+Vault v2 is live at `0x558B93b94280b7C80262730d83DbE0861640C60E` (deploy tx `0x8433db13f0e7de46687a3925458c9cdc4be61d69711162b03f36679390068c6d`, addresses in [deployments/base-v2.json](../deployments/base-v2.json)). Vault v1 ([VirarVault.sol](../contracts/src/VirarVault.sol), `0x7573D193B34189F002fa85D41e0Fdf6e191e7764`, now legacy) cannot be upgraded. Vault v2 ([VirarVaultV2.sol](../contracts/src/VirarVaultV2.sol)) is a new contract with the same accounting and the v1 invariants I1 to I14 ([paper §11](TECHNICAL_PAPER.md#11-onchain-invariants)), plus:
 
 | Feature | What it does |
 |---|---|

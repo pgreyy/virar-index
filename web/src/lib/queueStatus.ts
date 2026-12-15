@@ -29,10 +29,10 @@ function errorName(e: unknown): string | null {
 }
 
 /** Why queued request `index` of index `id` cannot settle now (null when nothing specific is found). */
-async function whyNotSettled(pc: PublicClient, id: bigint, index: bigint): Promise<string | null> {
+async function whyNotSettled(pc: PublicClient, id: bigint, index: bigint, vault: Address): Promise<string | null> {
   const [r, paused] = await Promise.all([
-    pc.readContract({ address: C.VirarVault, abi: vaultAbi, functionName: "request", args: [id, index] }),
-    pc.readContract({ address: C.VirarVault, abi: vaultAbi, functionName: "paused" }).catch(() => false),
+    pc.readContract({ address: vault, abi: vaultAbi, functionName: "request", args: [id, index] }),
+    pc.readContract({ address: vault, abi: vaultAbi, functionName: "paused" }).catch(() => false),
   ]);
   if (paused) return "The vault is paused";
   const live = await pc.readContract({ address: C.VirarSignalOracle, abi: oracleAbi, functionName: "feedsLive", args: [id] });
@@ -41,10 +41,10 @@ async function whyNotSettled(pc: PublicClient, id: bigint, index: bigint): Promi
   if (!fresh) return "Waiting for the first price round after the request";
   if (Number(r.kind) !== 1) return null;
   const [nav, token, book, avail] = await Promise.all([
-    pc.readContract({ address: C.VirarVault, abi: vaultAbi, functionName: "nav", args: [id] }),
-    pc.readContract({ address: C.VirarVault, abi: vaultAbi, functionName: "share", args: [id] }),
-    pc.readContract({ address: C.VirarVault, abi: vaultAbi, functionName: "usdcBook", args: [id] }),
-    pc.readContract({ address: C.VirarVault, abi: vaultAbi, functionName: "availableUsdc" }),
+    pc.readContract({ address: vault, abi: vaultAbi, functionName: "nav", args: [id] }),
+    pc.readContract({ address: vault, abi: vaultAbi, functionName: "share", args: [id] }),
+    pc.readContract({ address: vault, abi: vaultAbi, functionName: "usdcBook", args: [id] }),
+    pc.readContract({ address: vault, abi: vaultAbi, functionName: "availableUsdc" }),
   ]);
   const supply = await pc.readContract({ address: token as Address, abi: erc20Abi, functionName: "totalSupply" });
   const pay = supply > 0n ? (nav * BigInt(r.amount)) / supply / 10n ** 12n : 0n;
@@ -56,24 +56,26 @@ async function whyNotSettled(pc: PublicClient, id: bigint, index: bigint): Promi
 }
 
 /** A queued request can settle now when `settle` (simulated) reaches it. */
-export async function requestStatus(pc: PublicClient, id: bigint, index: bigint, head: bigint, from: Address, now = new Date()): Promise<QueueStatus> {
+export async function requestStatus(pc: PublicClient, id: bigint, index: bigint, head: bigint, from: Address, now = new Date(), vault: Address = C.VirarVault): Promise<QueueStatus> {
   const need = index - head + 1n;
   const offHours = !isUsMarketOpen(now);
   try {
-    const sim = await pc.simulateContract({ address: C.VirarVault, abi: vaultAbi, functionName: "settle", args: [id, need], account: from });
+    const sim = await pc.simulateContract({ address: vault, abi: vaultAbi, functionName: "settle", args: [id, need], account: from });
     if (sim.result >= need) return { ready: true, reason: null, offHours };
   } catch (e) {
     const n = errorName(e);
     if (n === "NotInSession") return { ready: false, reason: offHours ? offHoursText(now) : "The index's price feeds are not in session", offHours };
     if (n === "EnforcedPause") return { ready: false, reason: "The vault is paused", offHours };
   }
-  const why = await whyNotSettled(pc, id, index).catch(() => null);
+  const why = await whyNotSettled(pc, id, index, vault).catch(() => null);
   return { ready: false, reason: offHours ? offHoursText(now) : (why ?? "It cannot settle yet; the keeper retries on its next run"), offHours };
 }
 
-/** A queued switch is ready when `process` (simulated as `from`) succeeds. */
-export async function switchStatus(pc: PublicClient, switchId: bigint, from: Address, now = new Date()): Promise<QueueStatus> {
-  const sw = (C as Record<string, Address | undefined>).VirarSwitcher;
+/** A queued switch is ready when `process` (simulated as `from`) succeeds. `at` picks the vault version's switcher
+ * and vault (default: the active deployment). */
+export async function switchStatus(pc: PublicClient, switchId: bigint, from: Address, now = new Date(),
+  at: { switcher?: Address; vault: Address } = { switcher: (C as Record<string, Address | undefined>).VirarSwitcher, vault: C.VirarVault }): Promise<QueueStatus> {
+  const sw = at.switcher;
   const offHours = !isUsMarketOpen(now);
   if (!sw) return { ready: false, reason: null, offHours };
   try {
@@ -86,7 +88,7 @@ export async function switchStatus(pc: PublicClient, switchId: bigint, from: Add
     if (n === "NotInSession") return { ready: false, reason: "The index's price feeds are not in session", offHours };
     if (n === "EnforcedPause") return { ready: false, reason: "The vault is paused", offHours };
     const s = await pc.readContract({ address: sw, abi: switcherAbi, functionName: "getSwitch", args: [switchId] });
-    const why = await whyNotSettled(pc, BigInt(s.fromId), BigInt(s.queueIndex)).catch(() => null);
+    const why = await whyNotSettled(pc, BigInt(s.fromId), BigInt(s.queueIndex), at.vault).catch(() => null);
     return { ready: false, reason: why ?? (n ? `It would fail (${n}); the keeper retries on its next run` : "It cannot finish yet; the keeper retries on its next run"), offHours };
   }
 }

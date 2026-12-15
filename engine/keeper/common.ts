@@ -16,6 +16,11 @@ export const VAULT_VERSION = Number(process.env.VAULT_VERSION || active.vaultVer
 export const deployment = JSON.parse(readFileSync(resolve(ROOT, process.env.DEPLOYMENT_FILE || (VAULT_VERSION === 2 ? "deployments/base-v2.json" : "deployments/base.json")), "utf8"));
 if (!process.env.DEPLOYMENT_FILE && VAULT_VERSION === 2 && !deployment.deployed) throw new Error("vault v2 selected but deployments/base-v2.json is not deployed");
 export const C = deployment.contracts as Record<string, Address>;
+// The other vault (v1 when this run is v2, and the reverse) shares the registry and the signal oracle; the exit step
+// reads it so that targets scaled for one vault's exits are restored before the other vault's keeper sees them.
+const otherFile = resolve(ROOT, VAULT_VERSION === 2 ? "deployments/base.json" : "deployments/base-v2.json");
+const other = process.env.DEPLOYMENT_FILE ? null : JSON.parse(readFileSync(otherFile, "utf8"));
+export const otherVault: Address | null = other && other.deployed !== false && other.contracts?.VirarVault ? other.contracts.VirarVault : null;
 export const rpc = process.env.RPC_URL || process.env.BASE_RPC_URL || "https://mainnet.base.org";
 export const pub = createPublicClient({ chain: base, transport: http(rpc, { retryCount: 3, timeout: Number(process.env.RPC_TIMEOUT_MS ?? 60_000) }) });
 

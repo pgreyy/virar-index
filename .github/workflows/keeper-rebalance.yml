@@ -15,7 +15,7 @@ jobs:
   rebalance:
     if: vars.KEEPER_ENABLED == 'true'
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 25
     defaults:
       run:
         working-directory: engine
@@ -27,7 +27,18 @@ jobs:
           cache: npm
           cache-dependency-path: engine/package-lock.json
       - run: npm ci
-      - run: npx tsx keeper/rebalance.ts
+      # the active vault (deployments/active.json)
+      - name: rebalance (active vault)
+        run: npx tsx keeper/rebalance.ts
+        env:
+          BASE_RPC_URL: ${{ secrets.BASE_RPC_URL }}
+          KEEPER_PRIVATE_KEY: ${{ secrets.KEEPER_PRIVATE_KEY }}
+          BUILDER_CODE: ${{ secrets.BUILDER_CODE }}
+      # legacy vault v1: keeps unparking, rebalancing, settling and processing v1 switches until v1 is empty.
+      # Runs even when the step above failed.
+      - name: rebalance (vault v1, legacy)
+        if: ${{ !cancelled() }}
+        run: VAULT_VERSION=1 npx tsx keeper/rebalance.ts
         env:
           BASE_RPC_URL: ${{ secrets.BASE_RPC_URL }}
           KEEPER_PRIVATE_KEY: ${{ secrets.KEEPER_PRIVATE_KEY }}

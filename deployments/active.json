@@ -1,4 +1,4 @@
 {
-  "vaultVersion": 1,
-  "note": "The vault the keeper, the app, /api/tx and the Bankr skill use: 1 = deployments/base.json (live), 2 = deployments/base-v2.json. Flip to 2 only after base-v2.json has \"deployed\": true."
+  "vaultVersion": 2,
+  "note": "The vault the keeper, the app, /api/tx and the Bankr skill use: 1 = deployments/base.json (v1, legacy), 2 = deployments/base-v2.json (live since 15 Dec 2026). The keeper workflow also runs v1 with VAULT_VERSION=1 until v1 is empty."
 }

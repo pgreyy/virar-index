@@ -16,7 +16,7 @@ import { oracleAbi, rebalancerAbi, registryAbi, vaultAbi } from "../src/virarAbi
 import { C, deployment, flag, keeperWallet, pub, send } from "./common.js";
 import { ensureIdleUsdc, pendingRedemptions, reserveForRedemptions, yieldStep } from "./yield.js";
 import { processSwitches } from "./switches.js";
-import { exitShare, exitTargets, settleQueues } from "./exits.js";
+import { exitShare, exitTargets, restoreTargets, settleQueues, type Restore } from "./exits.js";
 
 const USDC = TOKENS.USDC as Address;
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
@@ -78,10 +78,16 @@ async function main() {
   const window = await pub.readContract({ address: C.VirarRebalancer, abi: rebalancerAbi, functionName: "tradingWindow" });
   if (window === 0 && !isUsMarketOpen() && !dry) { console.log("trading window is US session and the US market is closed; nothing to do"); return; }
   const p: any = await pub.readContract({ address: C.VirarRebalancer, abi: rebalancerAbi, functionName: "params" });
-  const skip = await exitTargets(dry, BigInt(p.maxTargetAge));
-  // a failed rebalance must not stop the queues from settling: report it, settle and process, then fail the run
+  const restore: Restore[] = [];
   let failed: unknown = null;
-  try { await rebalance(p, skip); } catch (e) { failed = e; console.error(`rebalance failed: ${errText(e)}`); }
+  try {
+    const skip = await exitTargets(dry, BigInt(p.maxTargetAge), restore);
+    // a failed rebalance must not stop the queues from settling: report it, settle and process, then fail the run
+    try { await rebalance(p, skip); } catch (e) { failed = e; console.error(`rebalance failed: ${errText(e)}`); }
+  } finally {
+    // targets scaled only for this run (the other vault holds the index) go back before anything else happens
+    await restoreTargets(restore);
+  }
   await reserveForRedemptions(dry);
   await settleQueues(dry, dry ? deployment.keeper : keeperWallet().account.address);
   await processSwitches(dry);

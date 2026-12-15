@@ -261,7 +261,9 @@ export function SwitchCard({ layout = "wide", defaultFrom }: { layout?: "wide" |
 
 /** Queued switches of `address` that are not finished yet. "Finish now" is enabled only when an eth_call simulation of
  * process() passes; otherwise the row shows why (off-hours: when the US market opens, in Lagos time). */
-export function PendingSwitches({ address, canWrite }: { address: Address; canWrite: boolean }) {
+export function PendingSwitches({ address, canWrite, switcher = SW, vault = C.VirarVault, label = "" }:
+  { address: Address; canWrite: boolean; switcher?: Address; vault?: Address; label?: string }) {
+  const SW = switcher;
   const { data: st } = useProtocolState();
   const pc = usePublicClient({ chainId: base.id });
   const { writeContractAsync } = useWriteContract();
@@ -280,10 +282,10 @@ export function PendingSwitches({ address, canWrite }: { address: Address; canWr
   });
   const open = list.filter((_, k) => Number((det.data?.[k]?.result as any)?.status) === 1);
   const sims = useQuery<Record<string, QueueStatus>>({
-    queryKey: ["switch-status", address, open.map(String).join(",")],
+    queryKey: ["switch-status", SW, address, open.map(String).join(",")],
     enabled: !!SW && !!pc && open.length > 0,
     refetchInterval: 60_000,
-    queryFn: async () => Object.fromEntries(await Promise.all(open.map(async (i) => [String(i), await switchStatus(pc!, i, address)] as const))),
+    queryFn: async () => Object.fromEntries(await Promise.all(open.map(async (i) => [String(i), await switchStatus(pc!, i, address, new Date(), { switcher: SW, vault })] as const))),
   });
   const rows = list.map((id, k) => ({ id, s: det.data?.[k]?.result as any, st: sims.data?.[String(id)] }))
     .filter((x) => x.s && Number(x.s.status) === 1);
@@ -294,7 +296,7 @@ export function PendingSwitches({ address, canWrite }: { address: Address; canWr
     if (!pc) return;
     setBusy(String(id)); setToast(null);
     try {
-      const now = await switchStatus(pc, id, address);
+      const now = await switchStatus(pc, id, address, new Date(), { switcher: SW, vault });
       if (!now.ready) { setToast({ ok: false, text: `Not finished: ${now.reason ?? "it cannot finish yet"}` }); sims.refetch(); return; }
       const hash = await writeContractAsync({ address: SW, abi: switcherAbi, functionName: "process", args: [id], dataSuffix: builderSuffix, chainId: base.id });
       const rc = await pc.waitForTransactionReceipt({ hash });
@@ -310,7 +312,7 @@ export function PendingSwitches({ address, canWrite }: { address: Address; canWr
     <div className="space-y-2">
       {rows.map(({ id, s, st: q }) => (
         <div key={String(id)} className="flex flex-wrap items-center justify-between gap-3 border-b border-line-subtle py-2 last:border-0">
-          <span>Switch · {name(Number(s.fromId))} → {name(Number(s.toId))} · {Number(formatUnits(s.shares, 18)).toFixed(4)} shares</span>
+          <span>Switch{label ? ` (${label})` : ""} · {name(Number(s.fromId))} → {name(Number(s.toId))} · {Number(formatUnits(s.shares, 18)).toFixed(4)} shares</span>
           <span className="flex items-center gap-3 text-ink2">
             <span>{!q ? "checking…" : q.ready ? "ready; the keeper finishes it on its next run" : q.reason}</span>
             {canWrite && (

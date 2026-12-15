@@ -36,7 +36,7 @@ From `/api/state` → the Flagship's slot with `stock: "NVDA"`:
 
 ```bash
 bankr wallet submit --to 0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913 --data <steps[0].data> --chain base
-bankr wallet submit --to 0x7573D193B34189F002fa85D41e0Fdf6e191e7764 --data <steps[1].data> --chain base
+bankr wallet submit --to 0x558B93b94280b7C80262730d83DbE0861640C60E --data <steps[1].data> --chain base
 ```
 
 4. Report both transaction hashes.
@@ -63,7 +63,7 @@ bankr wallet submit --to 0x7573D193B34189F002fa85D41e0Fdf6e191e7764 --data <step
 
 ```bash
 bankr wallet submit --to <steps[0].to> --data <steps[0].data> --chain base
-bankr wallet submit --to 0xbC1B22fc67ae4072fB52FfF300140ddEA8C06D5A --data <steps[1].data> --chain base
+bankr wallet submit --to 0xE2916669D2dA06B2B85D27577af5C8F5451fF553 --data <steps[1].data> --chain base
 ```
 
 4. Report the hashes. For a free switch: the keeper finishes it after the next price round; the new shares appear at the round after.

@@ -14,7 +14,7 @@ import { resolve } from "node:path";
 import {
   createPublicClient, createWalletClient, encodeDeployData, encodeFunctionData, getAddress, http, parseUnits, type Address, type Hex,
 } from "viem";
-import { privateKeyToAccount } from "viem/accounts";
+import { nonceManager, privateKeyToAccount } from "viem/accounts";
 import { base } from "viem/chains";
 import { feeOverride } from "../src/fees.js";
 import { builderSuffix, withSuffix } from "../src/builderCode.js";
@@ -32,7 +32,7 @@ async function main() {
   const tmpl = JSON.parse(readFileSync(resolve(ROOT, "deployments/base-v2.json"), "utf8"));
   if (tmpl.deployed && resolve(process.cwd(), out) === resolve(ROOT, "deployments/base-v2.json")) throw new Error("base-v2.json already deployed");
   const rpc = process.env.RPC_URL || env("BASE_RPC_URL");
-  const account = privateKeyToAccount(env("DEPLOYER_PRIVATE_KEY") as Hex);
+  const account = privateKeyToAccount(env("DEPLOYER_PRIVATE_KEY") as Hex, { nonceManager });
   const admin = getAddress(env("ADMIN_ADDRESS"));
   const keeper = getAddress(v1.keeper);
   const pub = createPublicClient({ chain: base, transport: http(rpc) });
@@ -68,7 +68,8 @@ async function main() {
   const C1 = v1.contracts;
   console.log(`deployer ${account.address}, admin ${admin}, keeper ${keeper}; reusing registry ${C1.VirarStrategyRegistry}, oracle ${C1.VirarSignalOracle}, fee module ${C1.VirarFeeModule}`);
 
-  const factory = await deploy("VirarShareFactory", []);
+  // --factory <address>: resume with a factory deployed by an earlier, interrupted run (its vault must not be set yet)
+  const factory = arg("--factory") ? getAddress(arg("--factory")!) : await deploy("VirarShareFactory", []);
   const vault = await deploy("VirarVaultV2", [account.address, C1.VirarStrategyRegistry, C1.VirarSignalOracle, C1.VirarFeeModule, factory]);
   await call("factory.setVault", factory, "VirarShareFactory", "setVault", [vault]);
   const rebalancer = await deploy("VirarRebalancer", [account.address, C1.VirarStrategyRegistry, C1.VirarSignalOracle, vault]);

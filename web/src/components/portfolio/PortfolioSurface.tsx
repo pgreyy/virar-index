@@ -12,7 +12,7 @@ import { TxButton, type TxStatus } from "@/components/ui/button";
 import { plainError } from "@/components/deposit/DepositCard";
 import { PendingSwitches, SwitchCard } from "@/components/switch/SwitchCard";
 import { MigrateV1 } from "@/components/portfolio/MigrateV1";
-import { C, EXPLORER, vaultAbi } from "@/lib/contracts";
+import { C, EXPLORER, VAULT_VERSION, deploymentV1, vaultAbi } from "@/lib/contracts";
 import { pct, short, signedPct, usd } from "@/lib/format";
 import type { Portfolio } from "@/lib/server/portfolio";
 import { builderSuffix } from "@/lib/wagmi";
@@ -213,6 +213,10 @@ export function PortfolioSurface() {
             <div className={head}>PENDING REQUESTS AND CLAIMS</div>
             <div className="num space-y-2 p-4 text-xs">
               <PendingSwitches address={address as `0x${string}`} canWrite={canWrite} />
+              {VAULT_VERSION === 2 && deploymentV1.contracts.VirarSwitcher && (
+                <PendingSwitches address={address as `0x${string}`} canWrite={canWrite} label="v1"
+                  switcher={deploymentV1.contracts.VirarSwitcher as `0x${string}`} vault={deploymentV1.contracts.VirarVault as `0x${string}`} />
+              )}
               {p.pending.length ? p.pending.map((r) => (
                 <div key={`${r.id}-${r.index}`} className="flex flex-wrap items-center justify-between gap-3 border-b border-line-subtle py-2 last:border-0">
                   <span>{r.kind} · {r.name} · {r.unit === "USDC" ? usd(r.amount) : `${r.amount.toFixed(4)} shares`}</span>

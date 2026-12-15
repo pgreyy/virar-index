@@ -1,6 +1,6 @@
 // The active deployment. deployments/active.json "vaultVersion" picks the vault the app, /api/tx (and through it the
-// Bankr skill) use: 1 = deployments/base.json (live v1), 2 = deployments/base-v2.json. Registry, oracle and fee module
-// are shared by both versions.
+// Bankr skill) use: 2 = deployments/base-v2.json (live), 1 = deployments/base.json (v1, legacy; positions move to v2
+// from Portfolio). Registry, oracle and fee module are shared by both versions.
 import active from "../../../deployments/active.json";
 import v1 from "../../../deployments/base.json";
 import v2 from "../../../deployments/base-v2.json";

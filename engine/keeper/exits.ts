@@ -6,10 +6,13 @@
 // marked in its dataHash ("EXIT", then q as 8 bytes, then 20 bytes of a hash of the base post), so a later run can
 // undo the scaling, and the next daily signal post replaces it. After the queue settles, an index whose targets are
 // still marked is left out of rebalances until that post: its book already matches the signal on what is left.
+// The signal oracle is shared by vault v1 and v2. When the other vault holds the same index, the scaled targets are
+// posted only for this run: rebalance.ts posts the base targets back (same weights and dataHash) right after its own
+// rebalance, so the other vault never rebalances against them.
 //   npx tsx keeper/exits.ts [--dry-run]
 import { concatHex, encodeFunctionData, erc20Abi, formatUnits, keccak256, padHex, toHex, type Address, type Hex } from "viem";
 import { oracleAbi, vaultAbi } from "../src/virarAbi.js";
-import { C, deployment, flag, pub, send } from "./common.js";
+import { C, deployment, flag, otherVault, pub, send } from "./common.js";
 
 const ONE = 10n ** 18n;
 const MARK = "0x45584954"; // "EXIT"
@@ -66,7 +69,15 @@ export async function queuedExit(id: bigint) {
  * For every index: post exit targets when its queued redemptions need more USDC than its book will hold after a
  * rebalance. Returns the ids to leave out of this run's rebalance (marked targets and nothing left in the queue).
  */
-export async function exitTargets(dryRun: boolean, maxTargetAge: bigint): Promise<Set<bigint>> {
+export type Restore = { id: bigint; key: string; weights: bigint[]; partners: number[]; partnerWeights: bigint[]; dataHash: Hex };
+
+/** Index NAV (18 decimals) of the same strategy id in the other vault (0 if there is none). */
+async function otherNav(id: bigint): Promise<bigint> {
+  if (!otherVault) return 0n;
+  return (await pub.readContract({ address: otherVault, abi: vaultAbi, functionName: "nav", args: [id] }).catch(() => 0n)) as bigint;
+}
+
+export async function exitTargets(dryRun: boolean, maxTargetAge: bigint, restore: Restore[] = []): Promise<Set<bigint>> {
   const skip = new Set<bigint>();
   const now = BigInt(Math.floor(Date.now() / 1000));
   for (const s of deployment.strategies) {
@@ -97,6 +108,8 @@ export async function exitTargets(dryRun: boolean, maxTargetAge: bigint): Promis
       base = scaleTargets(t, ONE, ONE - qOld);
     }
     const stale = now - t.updatedAt > maxTargetAge;
+    const shared = (await otherNav(id)) > ONE; // the other vault holds more than $1 of this index
+    if (shared && (stale || qOld !== null)) { console.log(`exit ${s.key}: queued ${usd(x.usdc)}; the other vault holds this index and its targets are ${stale ? "stale" : "already scaled"}; waiting for the next signal post`); continue; }
     if (stale && q < ONE) { console.log(`exit ${s.key}: queued ${usd(x.usdc)} but the signal targets are stale; waiting for the next signal post`); continue; }
     const next = scaleTargets(base, ONE - q, ONE);
     const tag = keccak256(toHex(JSON.stringify({ base: t.dataHash, q: q.toString(), shares: x.shares.toString(), nav: x.nav.toString() })));
@@ -104,9 +117,18 @@ export async function exitTargets(dryRun: boolean, maxTargetAge: bigint): Promis
     console.log(`exit ${s.key}: queued redemptions ${usd(x.usdc)} (${formatUnits(x.shares, 18)} of ${formatUnits(x.supply, 18)} shares), USDC book ${usd(book)}, after a rebalance ${usd(afterRebalance)}; posting targets with ${formatUnits(q, 16)}% in USDC for the leavers`);
     if (dryRun) continue;
     const hash = await send(C.VirarSignalOracle, encodeFunctionData({ abi: oracleAbi, functionName: "postTargets", args: [id, next.weights, next.partners, next.partnerWeights, dataHash] }));
-    console.log(`exit ${s.key}: posted ${hash}`);
+    console.log(`exit ${s.key}: posted ${hash}${shared ? " (restored after this run's rebalance: the other vault holds this index)" : ""}`);
+    if (shared) restore.push({ id, key: s.key, weights: t.weights, partners: t.partners, partnerWeights: t.partnerWeights, dataHash: t.dataHash });
   }
   return skip;
+}
+
+/** Posts the base targets back for every index scaled only for this run. */
+export async function restoreTargets(restore: Restore[]) {
+  for (const r of restore) {
+    const hash = await send(C.VirarSignalOracle, encodeFunctionData({ abi: oracleAbi, functionName: "postTargets", args: [r.id, r.weights, r.partners, r.partnerWeights, r.dataHash] }));
+    console.log(`exit ${r.key}: base targets restored: ${hash}`);
+  }
 }
 
 /** Settles every index queue that can settle now (simulated first; the vault stops at the first request it cannot

@@ -22,8 +22,11 @@ const ROOT = resolve(new URL(".", import.meta.url).pathname, "../..");
 const arg = (name: string) => { const i = process.argv.indexOf(name); return i > 0 ? process.argv[i + 1] : undefined; };
 const flag = (name: string) => process.argv.includes(name);
 
+// contracts that live in another contract's source file
+const SOURCE_FILE: Record<string, string> = { VirarShareFactory: "VirarShareV2", VirarSwitchReceiver: "VirarSwitcher" };
+
 export function artifact(name: string): { abi: Abi; bytecode: Hex } {
-  const j = JSON.parse(readFileSync(resolve(ROOT, `contracts/out/${name}.sol/${name}.json`), "utf8"));
+  const j = JSON.parse(readFileSync(resolve(ROOT, `contracts/out/${SOURCE_FILE[name] ?? name}.sol/${name}.json`), "utf8"));
   return { abi: j.abi, bytecode: j.bytecode.object };
 }
 

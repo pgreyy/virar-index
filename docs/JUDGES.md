@@ -59,6 +59,7 @@ The app at [virar.greyy.cc](https://virar.greyy.cc) shows live state from the ch
 - **Traction** is honest and small:
   - The system is live on Base mainnet with a real deposit ([0x99ddc7ff…](https://base.blockscout.com/tx/0x99ddc7ffc7e647757f7de53daab538931e438d7c10e41f383346da759d89c73f)) and a real netted rebalance ([0x6f4e9f4b…](https://base.blockscout.com/tx/0x6f4e9f4bc1f09a40433d33349bbdd4ea2d94f2ec590172df6f542b96fcfd6000)).
   - TVL is a smoke-test amount (about \$20).
+  - Vault v2 went live on 15 Dec 2026 ([deploy 0x8433db13…](https://base.blockscout.com/tx/0x8433db13f0e7de46687a3925458c9cdc4be61d69711162b03f36679390068c6d), address [0x558B93b9…](https://base.blockscout.com/address/0x558B93b94280b7C80262730d83DbE0861640C60E)). The app, the agent API and the Bankr skill use it; v1 is legacy and its holders move to v2 from Portfolio ([docs/VAULT_V2.md](VAULT_V2.md)).
   - Caps of \$10k to \$15k per index are set from measured liquidity.
 - **Performance:** the backtested out-of-sample Flagship Steady result (26.8% a year, Sharpe 1.37, max drawdown −16.9%, 2023-01 to 2026-11) is in [results.json](../engine/backtest/results.json) and [paper §12](TECHNICAL_PAPER.md). Backtested, not a promise.
 

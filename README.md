@@ -41,26 +41,45 @@ There is one paragraph per criterion in [docs/JUDGES.md](docs/JUDGES.md), and a 
 
 ## Live on Base mainnet
 
-Chain id 8453, deployed from block 64302774. Every contract is verified on Sourcify (exact match). Ownership is held by the admin wallet through two-step transfer.
+Vault v2 is live: chain id 8453, deployed from block 70520751 on 15 Dec 2026. It adds a native index switch, ERC-7540 operators, cancel for queued requests and EIP-2612 permit on share tokens ([docs/VAULT_V2.md](docs/VAULT_V2.md), tests in [contracts/test/VirarVaultV2.t.sol](contracts/test/VirarVaultV2.t.sol) and [contracts/test/fork/VirarVaultV2Fork.t.sol](contracts/test/fork/VirarVaultV2Fork.t.sol)). Registry, signal oracle and fee module are shared with v1. Every contract is verified on Sourcify (exact match). Ownership moves to the admin wallet through two-step transfer: the admin is the pending owner of the v2 vault, rebalancer, yield adapter and switcher until it accepts.
 
 | Contract | Address | Verification |
 |---|---|---|
 | VirarStrategyRegistry | [0x278d1E6f4bbDd47F60EB05f3ed5C5F20b9Be439B](https://base.blockscout.com/address/0x278d1E6f4bbDd47F60EB05f3ed5C5F20b9Be439B) | Sourcify exact match |
 | VirarSignalOracle | [0x547bB8dB77956C6Ff93Ce575b243a4a82A9aF105](https://base.blockscout.com/address/0x547bB8dB77956C6Ff93Ce575b243a4a82A9aF105) | Sourcify exact match |
 | VirarFeeModule | [0x01d5f6DE4f3bc81ea3307316b85e153d82890a34](https://base.blockscout.com/address/0x01d5f6DE4f3bc81ea3307316b85e153d82890a34) | Sourcify exact match |
-| VirarVault | [0x7573D193B34189F002fa85D41e0Fdf6e191e7764](https://base.blockscout.com/address/0x7573D193B34189F002fa85D41e0Fdf6e191e7764) | Sourcify exact match |
-| VirarRebalancer | [0x00cf7B2965D6f47eC1c3F22A4510fa1cc0707cA0](https://base.blockscout.com/address/0x00cf7B2965D6f47eC1c3F22A4510fa1cc0707cA0) | Sourcify exact match |
-| VirarYieldAdapter | [0x2B763d630A141c83CE9E00dd4C3567e89f03F67c](https://base.blockscout.com/address/0x2B763d630A141c83CE9E00dd4C3567e89f03F67c) | Sourcify exact match |
-| VirarSwitcher | [0xbC1B22fc67ae4072fB52FfF300140ddEA8C06D5A](https://base.blockscout.com/address/0xbC1B22fc67ae4072fB52FfF300140ddEA8C06D5A) | Sourcify exact match |
+| VirarShareFactory | [0xb340C388ba0Aa54E21287B81ed15faAA888bD5a0](https://base.blockscout.com/address/0xb340C388ba0Aa54E21287B81ed15faAA888bD5a0) | Sourcify exact match |
+| VirarVaultV2 | [0x558B93b94280b7C80262730d83DbE0861640C60E](https://base.blockscout.com/address/0x558B93b94280b7C80262730d83DbE0861640C60E) | Sourcify exact match |
+| VirarRebalancer | [0xBeff81C6473F0ECbf995b8c90A1cA2ad0aE8C3E3](https://base.blockscout.com/address/0xBeff81C6473F0ECbf995b8c90A1cA2ad0aE8C3E3) | Sourcify exact match |
+| VirarYieldAdapter | [0x60c63De565eE19a802AA4FE6Fc63678C9bBF9fc9](https://base.blockscout.com/address/0x60c63De565eE19a802AA4FE6Fc63678C9bBF9fc9) | Sourcify exact match |
+| VirarSwitcher | [0xE2916669D2dA06B2B85D27577af5C8F5451fF553](https://base.blockscout.com/address/0xE2916669D2dA06B2B85D27577af5C8F5451fF553) | Sourcify exact match |
+| VirarSwitchReceiver (implementation) | [0x0d6352B22387e1D1c02527F69380CD87b44aaee0](https://base.blockscout.com/address/0x0d6352B22387e1D1c02527F69380CD87b44aaee0) | Sourcify exact match |
 
-| Index (share token) | Setting | Address | Verification |
+| Index (v2 share token) | Setting | Address | Verification |
 |---|---|---|---|
-| Virar Flagship | Steady, dynamic partners | [0x10298e7D86e89E9D1ad4Fd889cbbA9814c33B479](https://base.blockscout.com/address/0x10298e7D86e89E9D1ad4Fd889cbbA9814c33B479) | Sourcify exact match |
-| AI vs ETH | Steady | [0x18646a41130f100673120e5242AD9e92932Ed043](https://base.blockscout.com/address/0x18646a41130f100673120e5242AD9e92932Ed043) | Sourcify exact match |
-| Saylor Trade | Steady | [0x63d01632C2c8FE772ad62708DBD52F97095e5733](https://base.blockscout.com/address/0x63d01632C2c8FE772ad62708DBD52F97095e5733) | Sourcify exact match |
-| Defensive | Steady | [0x66c36115a6113c047D190162EC8194c4ae392860](https://base.blockscout.com/address/0x66c36115a6113c047D190162EC8194c4ae392860) | Sourcify exact match |
-| AI vs ETH | High Octane | [0x5E858080cDE2d943501cBd7c2c1F71B048E850D7](https://base.blockscout.com/address/0x5E858080cDE2d943501cBd7c2c1F71B048E850D7) | Sourcify exact match |
-| Saylor Trade | High Octane | [0x6f41f9E8C2f7a528211040ACD354E1E9b79ccA09](https://base.blockscout.com/address/0x6f41f9E8C2f7a528211040ACD354E1E9b79ccA09) | Sourcify exact match |
+| Virar Flagship | Steady, dynamic partners | [0xAEb80cF4A3E33Ed9E3f17d03Aa12F8E388EfacfD](https://base.blockscout.com/address/0xAEb80cF4A3E33Ed9E3f17d03Aa12F8E388EfacfD) | Sourcify exact match |
+| AI vs ETH | Steady | [0xbFF645a22588FE653B3e86602215dCB0fF2f3640](https://base.blockscout.com/address/0xbFF645a22588FE653B3e86602215dCB0fF2f3640) | Sourcify exact match |
+| Saylor Trade | Steady | [0xBAa23a66A2CFfA91f839a8FF5699FBAf8049C597](https://base.blockscout.com/address/0xBAa23a66A2CFfA91f839a8FF5699FBAf8049C597) | Sourcify exact match |
+| Defensive | Steady | [0x73ec5B7865FfC3616771aFf965DF9209BFa44bFf](https://base.blockscout.com/address/0x73ec5B7865FfC3616771aFf965DF9209BFa44bFf) | Sourcify exact match |
+| AI vs ETH | High Octane | [0xef6d9D76e30A65Bab7900ee36Ec2f8d6FB03207B](https://base.blockscout.com/address/0xef6d9D76e30A65Bab7900ee36Ec2f8d6FB03207B) | Sourcify exact match |
+| Saylor Trade | High Octane | [0x837c970A132A391C2d41DCb0B01679d9bAC6062b](https://base.blockscout.com/address/0x837c970A132A391C2d41DCb0B01679d9bAC6062b) | Sourcify exact match |
+
+### Vault v1 (legacy)
+
+The first vault, deployed from block 64302774. The app sends new deposits to v2, and holders move their positions from Portfolio ("Move to v2"). The keeper keeps rebalancing and settling v1 until it is empty. Every v1 contract is verified on Sourcify (exact match) and owned by the admin wallet.
+
+| Contract | Address | Verification |
+|---|---|---|
+| VirarVault (v1) | [0x7573D193B34189F002fa85D41e0Fdf6e191e7764](https://base.blockscout.com/address/0x7573D193B34189F002fa85D41e0Fdf6e191e7764) | Sourcify exact match |
+| VirarRebalancer (v1) | [0x00cf7B2965D6f47eC1c3F22A4510fa1cc0707cA0](https://base.blockscout.com/address/0x00cf7B2965D6f47eC1c3F22A4510fa1cc0707cA0) | Sourcify exact match |
+| VirarYieldAdapter (v1) | [0x2B763d630A141c83CE9E00dd4C3567e89f03F67c](https://base.blockscout.com/address/0x2B763d630A141c83CE9E00dd4C3567e89f03F67c) | Sourcify exact match |
+| VirarSwitcher (v1) | [0xbC1B22fc67ae4072fB52FfF300140ddEA8C06D5A](https://base.blockscout.com/address/0xbC1B22fc67ae4072fB52FfF300140ddEA8C06D5A) | Sourcify exact match |
+| Share v1: Virar Flagship (Steady, dynamic partners) | [0x10298e7D86e89E9D1ad4Fd889cbbA9814c33B479](https://base.blockscout.com/address/0x10298e7D86e89E9D1ad4Fd889cbbA9814c33B479) | Sourcify exact match |
+| Share v1: AI vs ETH (Steady) | [0x18646a41130f100673120e5242AD9e92932Ed043](https://base.blockscout.com/address/0x18646a41130f100673120e5242AD9e92932Ed043) | Sourcify exact match |
+| Share v1: Saylor Trade (Steady) | [0x63d01632C2c8FE772ad62708DBD52F97095e5733](https://base.blockscout.com/address/0x63d01632C2c8FE772ad62708DBD52F97095e5733) | Sourcify exact match |
+| Share v1: Defensive (Steady) | [0x66c36115a6113c047D190162EC8194c4ae392860](https://base.blockscout.com/address/0x66c36115a6113c047D190162EC8194c4ae392860) | Sourcify exact match |
+| Share v1: AI vs ETH (High Octane) | [0x5E858080cDE2d943501cBd7c2c1F71B048E850D7](https://base.blockscout.com/address/0x5E858080cDE2d943501cBd7c2c1F71B048E850D7) | Sourcify exact match |
+| Share v1: Saylor Trade (High Octane) | [0x6f41f9E8C2f7a528211040ACD354E1E9b79ccA09](https://base.blockscout.com/address/0x6f41f9E8C2f7a528211040ACD354E1E9b79ccA09) | Sourcify exact match |
 
 | What | Transaction |
 |---|---|
@@ -68,7 +87,11 @@ Chain id 8453, deployed from block 64302774. Every contract is verified on Sourc
 | First live rebalance: netted batch, buys AAPL for 4.05 USDC at 1.2 bps against Chainlink | [0x6f4e9f4b…fd6000](https://base.blockscout.com/tx/0x6f4e9f4bc1f09a40433d33349bbdd4ea2d94f2ec590172df6f542b96fcfd6000) |
 | Smoke test: sweep the deployer's leftover USDC to the admin wallet | [0xb4b75d98…e283cd](https://base.blockscout.com/tx/0xb4b75d9862ac747d378a9d4389d1bab4957294be7a4cfcc6cdbc0edc39e283cd) |
 | Smoke test: sweep the deployer's leftover ETH to the admin wallet (calldata is the Builder Code suffix) | [0x98bfd5b1…b48052](https://base.blockscout.com/tx/0x98bfd5b1976797b7d4bcb19d3048f3a3921a82114fb13c3edcda31d7f0b48052) |
-| Deploy VirarSwitcher (switching between indexes), block 70249016 | [0x7f1c0716…57de12](https://base.blockscout.com/tx/0x7f1c0716d7e1275f7a06683bb380a0593b0f2ec3bc67580366d7a5097a57de12) |
+| Deploy VirarSwitcher for v1 (switching between indexes), block 70249016 | [0x7f1c0716…57de12](https://base.blockscout.com/tx/0x7f1c0716d7e1275f7a06683bb380a0593b0f2ec3bc67580366d7a5097a57de12) |
+| Deploy VirarVaultV2, vault v2 | [0x8433db13…068c6d](https://base.blockscout.com/tx/0x8433db13f0e7de46687a3925458c9cdc4be61d69711162b03f36679390068c6d) |
+| Deploy VirarShareFactory (v2 share tokens) | [0x4eed773a…8b9895](https://base.blockscout.com/tx/0x4eed773ad3e0b421e1d6bcca7dbd9ce2f8e315a4e8b970f3ad2777d45d8b9895) |
+| Deploy VirarSwitcher for v2 | [0xa8ff2e4e…4ec0a3](https://base.blockscout.com/tx/0xa8ff2e4eb2f6a5a195837309f776dd7d13bc9f65c9ee2f675f73a4438b4ec0a3) |
+| Start ownership handover of the v2 vault to the admin wallet | [0x2ee8fcea…2085d1](https://base.blockscout.com/tx/0x2ee8fcea2057177bef19b37e96ecb05595e6fcb729e52a7fd80a5755b52085d1) |
 
 Every deploy, keeper and sweep transaction carries the ERC-8021 Builder Code suffix ([engine/src/builderCode.ts](engine/src/builderCode.ts)), and so does every write from the web app ([web/src/lib/wagmi.ts](web/src/lib/wagmi.ts)).
 
