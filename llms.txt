@@ -22,22 +22,42 @@ Demo video (about 2 minutes, walkthrough of the live app on Base mainnet): https
 
 ## Contracts on Base mainnet (all verified on Sourcify, exact match)
 
+Vault v2 is live (deployed from block 70520751, 15 Dec 2026): native index switch, ERC-7540 operators, cancel for queued requests, EIP-2612 permit. Evidence: contracts/src/VirarVaultV2.sol, contracts/test/VirarVaultV2.t.sol, contracts/test/fork/VirarVaultV2Fork.t.sol, docs/VAULT_V2.md. Registry, signal oracle and fee module are shared with v1.
+
 - VirarStrategyRegistry: https://base.blockscout.com/address/0x278d1E6f4bbDd47F60EB05f3ed5C5F20b9Be439B
 - VirarSignalOracle: https://base.blockscout.com/address/0x547bB8dB77956C6Ff93Ce575b243a4a82A9aF105
 - VirarFeeModule: https://base.blockscout.com/address/0x01d5f6DE4f3bc81ea3307316b85e153d82890a34
-- VirarVault: https://base.blockscout.com/address/0x7573D193B34189F002fa85D41e0Fdf6e191e7764
-- VirarRebalancer: https://base.blockscout.com/address/0x00cf7B2965D6f47eC1c3F22A4510fa1cc0707cA0
-- VirarYieldAdapter: https://base.blockscout.com/address/0x2B763d630A141c83CE9E00dd4C3567e89f03F67c
-- VirarSwitcher: https://base.blockscout.com/address/0xbC1B22fc67ae4072fB52FfF300140ddEA8C06D5A
-- Share, Virar Flagship (Steady, dynamic partners): https://base.blockscout.com/address/0x10298e7D86e89E9D1ad4Fd889cbbA9814c33B479
-- Share, AI vs ETH (Steady): https://base.blockscout.com/address/0x18646a41130f100673120e5242AD9e92932Ed043
-- Share, Saylor Trade (Steady): https://base.blockscout.com/address/0x63d01632C2c8FE772ad62708DBD52F97095e5733
-- Share, Defensive (Steady): https://base.blockscout.com/address/0x66c36115a6113c047D190162EC8194c4ae392860
-- Share, AI vs ETH (High Octane): https://base.blockscout.com/address/0x5E858080cDE2d943501cBd7c2c1F71B048E850D7
-- Share, Saylor Trade (High Octane): https://base.blockscout.com/address/0x6f41f9E8C2f7a528211040ACD354E1E9b79ccA09
+- VirarShareFactory: https://base.blockscout.com/address/0xb340C388ba0Aa54E21287B81ed15faAA888bD5a0
+- VirarVaultV2: https://base.blockscout.com/address/0x558B93b94280b7C80262730d83DbE0861640C60E
+- VirarRebalancer: https://base.blockscout.com/address/0xBeff81C6473F0ECbf995b8c90A1cA2ad0aE8C3E3
+- VirarYieldAdapter: https://base.blockscout.com/address/0x60c63De565eE19a802AA4FE6Fc63678C9bBF9fc9
+- VirarSwitcher: https://base.blockscout.com/address/0xE2916669D2dA06B2B85D27577af5C8F5451fF553
+- VirarSwitchReceiver (implementation): https://base.blockscout.com/address/0x0d6352B22387e1D1c02527F69380CD87b44aaee0
+- Share v2, Virar Flagship (Steady, dynamic partners): https://base.blockscout.com/address/0xAEb80cF4A3E33Ed9E3f17d03Aa12F8E388EfacfD
+- Share v2, AI vs ETH (Steady): https://base.blockscout.com/address/0xbFF645a22588FE653B3e86602215dCB0fF2f3640
+- Share v2, Saylor Trade (Steady): https://base.blockscout.com/address/0xBAa23a66A2CFfA91f839a8FF5699FBAf8049C597
+- Share v2, Defensive (Steady): https://base.blockscout.com/address/0x73ec5B7865FfC3616771aFf965DF9209BFa44bFf
+- Share v2, AI vs ETH (High Octane): https://base.blockscout.com/address/0xef6d9D76e30A65Bab7900ee36Ec2f8d6FB03207B
+- Share v2, Saylor Trade (High Octane): https://base.blockscout.com/address/0x837c970A132A391C2d41DCb0B01679d9bAC6062b
+
+## Vault v1 (legacy; holders move to v2 from Portfolio, the keeper runs it until it is empty)
+
+- VirarVault v1: https://base.blockscout.com/address/0x7573D193B34189F002fa85D41e0Fdf6e191e7764
+- VirarRebalancer v1: https://base.blockscout.com/address/0x00cf7B2965D6f47eC1c3F22A4510fa1cc0707cA0
+- VirarYieldAdapter v1: https://base.blockscout.com/address/0x2B763d630A141c83CE9E00dd4C3567e89f03F67c
+- VirarSwitcher v1: https://base.blockscout.com/address/0xbC1B22fc67ae4072fB52FfF300140ddEA8C06D5A
+- Share v1, Virar Flagship (Steady, dynamic partners): https://base.blockscout.com/address/0x10298e7D86e89E9D1ad4Fd889cbbA9814c33B479
+- Share v1, AI vs ETH (Steady): https://base.blockscout.com/address/0x18646a41130f100673120e5242AD9e92932Ed043
+- Share v1, Saylor Trade (Steady): https://base.blockscout.com/address/0x63d01632C2c8FE772ad62708DBD52F97095e5733
+- Share v1, Defensive (Steady): https://base.blockscout.com/address/0x66c36115a6113c047D190162EC8194c4ae392860
+- Share v1, AI vs ETH (High Octane): https://base.blockscout.com/address/0x5E858080cDE2d943501cBd7c2c1F71B048E850D7
+- Share v1, Saylor Trade (High Octane): https://base.blockscout.com/address/0x6f41f9E8C2f7a528211040ACD354E1E9b79ccA09
 
 ## Transactions
 
+- Deploy of VirarVaultV2 (vault v2): https://base.blockscout.com/tx/0x8433db13f0e7de46687a3925458c9cdc4be61d69711162b03f36679390068c6d
+- Deploy of VirarSwitcher for v2: https://base.blockscout.com/tx/0xa8ff2e4eb2f6a5a195837309f776dd7d13bc9f65c9ee2f675f73a4438b4ec0a3
+- Ownership handover of the v2 vault to the admin wallet started: https://base.blockscout.com/tx/0x2ee8fcea2057177bef19b37e96ecb05595e6fcb729e52a7fd80a5755b52085d1
 - Smoke test deposit, 20 USDC into Defensive: https://base.blockscout.com/tx/0x99ddc7ffc7e647757f7de53daab538931e438d7c10e41f383346da759d89c73f
 - First live rebalance (netted batch, AAPL buy of 4.05 USDC at 1.2 bps vs Chainlink): https://base.blockscout.com/tx/0x6f4e9f4bc1f09a40433d33349bbdd4ea2d94f2ec590172df6f542b96fcfd6000
 - Sweep of leftover USDC to the admin wallet: https://base.blockscout.com/tx/0xb4b75d9862ac747d378a9d4389d1bab4957294be7a4cfcc6cdbc0edc39e283cd
